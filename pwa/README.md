@@ -14,7 +14,13 @@
 
 ## TWA (나중에, 아직 패키지 안 만듦)
 배포 → `npx @bubblewrap/cli init --manifest https://<domain>/manifest.json` → 생성된 키의 SHA-256을 assetlinks에 입력 → 다시 배포.
-Play 등록용 개인정보 처리방침 URL: `https://<domain>/privacy.html`
+Play 등록용 개인정보 처리방침 URL: `https://oncorun.pages.dev/privacy`
+
+## 배포 (Cloudflare Pages, 프로젝트 `oncorun`, 계정 wonjulife@gmail.com)
+- 주소: https://oncorun.pages.dev (Pages는 `/x.html`을 `/x`로 308 이동시킴. sw.js는 이동된 응답을 깨끗한 사본으로 저장)
+- 배포 폴더에는 실행 파일만 넣음: `_headers index.html privacy.html app.js map.js courses.js intensity.js config.js style.css manifest.json sw.js icons/ img/`
+- 다시 배포: `wrangler pages deploy <배포폴더> --project-name oncorun --branch main` (Node 22 이상)
+- 내리기: Cloudflare 대시보드 → Workers & Pages → oncorun → Settings → Delete project (또는 `wrangler pages project delete oncorun`)
 
 ## 화면 잠금 · 절전 화면 · 배번
 - **아이폰·안드로이드 브라우저(웹) = ‘잠금 모드’가 기본**: 시작하면 “휴대폰을 잠그고 주머니에 넣어도 돼요” 안내. Wake Lock은 기본으로 요청하지 않음(배터리). 시간은 벽시계 기준이라 잠겨도 정확하고, 결과는 **공식 거리 ÷ 걸린 시간**으로 계산. 잠금 해제 후 “화면이 잠겨 있던 약 N분 동안은 … 전체 시간으로 강도를 계산해요” 안내. GPS가 20초 넘게 끊기면 직선 거리를 더하지 않고 기준점을 다시 잡음(결과 ‘GPS로 잰 거리(잠금 중 제외)’).
