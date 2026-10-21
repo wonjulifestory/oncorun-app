@@ -1667,6 +1667,19 @@
   var isNative = !!(Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   window.OncorunNative = { isNative, platform: isNative ? Capacitor.getPlatform() : "web", version: "1" };
   if (isNative) {
+    let onTrackFix = function(w, f2) {
+      if (!w.active || !f2) return;
+      if (w.syncing) {
+        w.again = true;
+        return;
+      }
+      if (f2.seq === w.last + 1) {
+        w.last = f2.seq;
+        w.ok(fixToWeb(f2, false));
+      } else if (f2.seq > w.last + 1) syncTrack(w);
+    }, legacyWatch = function(ok, fail, opts) {
+      return nativeGeoLegacy.watchPosition(ok, fail, opts);
+    };
     document.documentElement.classList.add("native-app");
     const geoErr = (e) => {
       const c = String(e && (e.code || e.errorMessage || e.message) || "");
@@ -1687,7 +1700,63 @@
     });
     let nextId = 1;
     const watches = /* @__PURE__ */ new Map();
-    const nativeGeo = {
+    const Tracker = registerPlugin("OncorunTracker");
+    const tracks = /* @__PURE__ */ new Map();
+    const granted = (r) => r && (r.location === "granted" || r.coarseLocation === "granted");
+    let notifAsked = false;
+    async function ensureNotificationPermission() {
+      if (notifAsked) return;
+      notifAsked = true;
+      try {
+        const st = await Tracker.notificationPermission();
+        if (st && /^prompt/.test(st.display)) {
+          window.alert("\uD654\uBA74\uC774 \uC7A0\uACA8\uB3C4 \uCE21\uC815\uC744 \uACC4\uC18D\uD558\uB824\uBA74 \uC54C\uB9BC\uCC3D\uC5D0 \u2018\uCE21\uC815 \uC911\u2019 \uD45C\uC2DC\uAC00 \uD544\uC694\uD574\uC694.\n\uB2E4\uC74C \uCC3D\uC5D0\uC11C \u2018\uD5C8\uC6A9\u2019\uC744 \uB20C\uB7EC \uC8FC\uC138\uC694.\n\n\uC704\uCE58\uB294 \uC774 \uD734\uB300\uD3F0 \uC548\uC5D0\uC11C\uB9CC \uC4F0\uACE0 \uC5B4\uB514\uC5D0\uB3C4 \uBCF4\uB0B4\uC9C0 \uC54A\uC544\uC694.");
+          await Tracker.requestNotificationPermission();
+        }
+      } catch {
+      }
+    }
+    const fixToWeb = (f2, replay) => ({
+      timestamp: f2.time || Date.now(),
+      oncorunReplay: !!replay,
+      coords: { latitude: f2.lat, longitude: f2.lon, accuracy: f2.acc, altitude: f2.alt ?? null, altitudeAccuracy: f2.altAcc ?? null, heading: f2.heading ?? null, speed: f2.speed ?? null }
+    });
+    async function syncTrack(w) {
+      if (!w.active) return;
+      if (w.syncing) {
+        w.again = true;
+        return;
+      }
+      w.syncing = true;
+      try {
+        const r = await Tracker.getFixes({ since: w.last });
+        const arr = (r && r.fixes || []).filter((f2) => f2.seq > w.last).sort((a, b) => a.seq - b.seq);
+        arr.forEach((f2, i) => {
+          if (!w.active) return;
+          w.last = f2.seq;
+          w.ok(fixToWeb(f2, i < arr.length - 1));
+        });
+      } catch {
+      } finally {
+        w.syncing = false;
+        if (w.again) {
+          w.again = false;
+          syncTrack(w);
+        }
+      }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") tracks.forEach(syncTrack);
+    });
+    window.OncorunNative.backgroundGps = true;
+    let lastStatus = { paused: false, elapsedMs: 0 };
+    window.OncorunNative.setTracking = (st) => {
+      lastStatus = { paused: !!st.paused, elapsedMs: Math.round(st.elapsedMs || 0), at: Date.now() };
+      if (tracks.size) Tracker.setStatus({ paused: lastStatus.paused, elapsedMs: lastStatus.elapsedMs }).catch(() => {
+      });
+    };
+    const curElapsed = () => lastStatus.paused ? lastStatus.elapsedMs : lastStatus.elapsedMs + (lastStatus.at ? Date.now() - lastStatus.at : 0);
+    const nativeGeoLegacy = {
       watchPosition(ok, fail, opts = {}) {
         const id = nextId++;
         const p = Geolocation2.watchPosition(
@@ -1716,6 +1785,53 @@
       getCurrentPosition(ok, fail, opts = {}) {
         Geolocation2.getCurrentPosition({ enableHighAccuracy: opts.enableHighAccuracy !== false, timeout: opts.timeout || 2e4, maximumAge: opts.maximumAge || 0 }).then((p) => ok(toWebPos(p)), (e) => fail && fail(geoErr(e)));
       }
+    };
+    const nativeGeo = {
+      watchPosition(ok, fail, opts = {}) {
+        const id = nextId++, w = { ok, fail, last: 0, active: true, syncing: false, again: false, subs: [], legacy: null };
+        tracks.set(id, w);
+        (async () => {
+          try {
+            let perm = await Geolocation2.checkPermissions().catch(() => null);
+            if (!granted(perm)) perm = await Geolocation2.requestPermissions({ permissions: ["location"] });
+            if (!granted(perm)) throw { code: "OS-PLUG-GLOC-0003", message: "Location permission denied" };
+            await ensureNotificationPermission();
+            if (!w.active) return;
+            w.subs.push(await Tracker.addListener("fix", (f2) => onTrackFix(w, f2)));
+            w.subs.push(await Tracker.addListener("sync", () => syncTrack(w)));
+            const r = await Tracker.start({ elapsedMs: curElapsed(), interval: 1e3, highAccuracy: opts.enableHighAccuracy !== false });
+            w.last = Math.max(w.last, r && r.seq || 0);
+            if (lastStatus.paused) Tracker.setStatus({ paused: true, elapsedMs: lastStatus.elapsedMs }).catch(() => {
+            });
+            if (!w.active) Tracker.stop().catch(() => {
+            });
+          } catch (e) {
+            const denied = /0003|denied|PERMISSION/i.test(String(e && (e.code || e.message) || ""));
+            if (denied || !w.active) {
+              fail && fail(geoErr(e));
+              return;
+            }
+            w.legacy = legacyWatch(ok, fail, opts);
+          }
+        })();
+        return id;
+      },
+      clearWatch(id) {
+        const w = tracks.get(id);
+        if (!w) return;
+        tracks.delete(id);
+        w.active = false;
+        w.subs.forEach((h) => {
+          try {
+            h.remove();
+          } catch {
+          }
+        });
+        if (w.legacy != null) nativeGeoLegacy.clearWatch(w.legacy);
+        else Tracker.stop().catch(() => {
+        });
+      },
+      getCurrentPosition: (...a) => nativeGeoLegacy.getCurrentPosition(...a)
     };
     try {
       Object.defineProperty(navigator, "geolocation", { value: nativeGeo, configurable: true });

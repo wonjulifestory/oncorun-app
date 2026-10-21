@@ -100,3 +100,25 @@ footer{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,e
 footer a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
 .talkMini{display:flex;flex-direction:column;gap:6px;border:3px solid var(--teal);padding:10px 12px}.talkMini span{color:#fff;border-radius:10px;padding:6px 10px;font-weight:700;font-size:.95rem}
 .ringCap{margin:4px 0 0}
+/* 등록번호 */
+.bibField input{min-height:56px;font-size:1.4rem;letter-spacing:.08em}.err{color:#b91c1c;font-weight:700}
+.field input[aria-invalid=true]{border-color:#b91c1c}
+.sumBib{display:flex;justify-content:center;align-items:baseline;gap:12px;background:#0f172a;color:#fff;border-radius:var(--r);padding:10px 16px;margin:6px 0}
+.sumBib span{font-size:.95rem}.sumBib b{font-size:2rem;letter-spacing:.06em}
+/* 잠금 모드 안내 (web) / Android 앱 */
+.lockNote{display:flex;flex-direction:column;gap:4px;background:#eff6ff;border:3px solid #1d4ed8;border-radius:var(--r);padding:12px 14px;margin:12px 0;font-size:1.02rem}
+.lockNote b{font-size:1.15rem}.lockNote.ok{background:#f0fdf4;border-color:#15803d}
+.gapNote{display:flex;flex-direction:column;gap:6px;background:#f8fafc;border:2px solid #94a3b8;border-radius:var(--r);padding:12px 14px;margin:12px 0}
+.gapNote .btn.link{align-self:flex-end;min-height:44px;font-weight:700}
+.sumLock{color:var(--mut)}
+#saverBtn{margin:6px 0 12px}
+/* 절전 화면: pure black, no animation, large text */
+body.saverOn{overflow:hidden}
+body.saverOn>header,body.saverOn>main,body.saverOn>footer,body.saverOn>div:not(#saver){display:none!important}
+.saver{position:fixed;inset:0;z-index:9999;background:#000;color:#e5e7eb;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:24px;text-align:center;cursor:pointer;animation:none;transition:none}
+.svTime{font-size:2.6rem;font-variant-numeric:tabular-nums;color:#9ca3af}
+.svSpeed b{font-size:5.5rem;line-height:1;font-variant-numeric:tabular-nums;color:#fff}.svSpeed small{font-size:1.4rem;color:#9ca3af}
+.svZone{font-size:2.6rem;font-weight:800}.sv-light{color:#93c5fd}.sv-moderate{color:#86efac}.sv-vigorous{color:#fdba74}.sv-none{color:#d1d5db}
+.svTalk{font-size:1.25rem;color:#d1d5db;max-width:22em}
+.svKm{font-size:1.8rem;font-variant-numeric:tabular-nums;color:#e5e7eb}
+.svWake{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:16px;right:16px;font-size:.9rem;color:#9ca3af}

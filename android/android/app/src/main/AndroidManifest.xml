@@ -25,6 +25,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Lock-screen GPS: foreground service (type=location), started only from the visible app when the user taps 시작,
+             stopped on 완주/취소 or when the app is swiped away. No ACCESS_BACKGROUND_LOCATION. -->
+        <service
+            android:name=".TrackerService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="location" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -35,9 +43,14 @@
     </application>
 
     <!-- Permissions: minimal set. Location is FOREGROUND only (no ACCESS_BACKGROUND_LOCATION). -->
-    <!-- GPS speed while the app is open and measuring -->
+    <!-- GPS speed while measuring (while-in-use; continues with the screen locked via the location foreground service) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Keep GPS running while the screen is locked (foreground service, persistent '측정 중' notification) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Android 13+: show the '측정 중' notification (asked with a Korean explanation right before the first measurement) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Heart-rate strap/watch (BLE 0x180D), Android 12+: scan is NOT used to derive location -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"

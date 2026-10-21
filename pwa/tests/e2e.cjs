@@ -21,6 +21,7 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
     p.on("request", (r) => { if (!r.url().startsWith(BASE)) external.push(r.url()); }); p.on("dialog", (d) => d.accept()); };
   const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR",
     geolocation: { latitude: COURSES.walk.path[0][0], longitude: COURSES.walk.path[0][1], accuracy: 8 }, permissions: ["geolocation"] });
+  await ctx.addInitScript(() => { window.__wake = 0; window.__wakeRel = 0; const wl = { request: async () => { window.__wake++; const s = { released: false, type: "screen", addEventListener() {}, release: async () => { if (!s.released) { s.released = true; window.__wakeRel++; } } }; return s; } }; Object.defineProperty(navigator, "wakeLock", { value: wl, configurable: true }); });
   const p = await ctx.newPage(); watch(p);
   await p.clock.install({ time: new Date("2026-11-07T10:25:00+09:00") });
   await p.goto(BASE); await p.waitForLoadState("networkidle");
@@ -48,11 +49,21 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p.click('[data-course="walk"]');
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + "01-main-nowatch.png" });
 
+  // ---- 등록번호(배번): optional, validated, saved locally
+  await p.locator("#bib").scrollIntoViewIfNeeded();
+  await p.fill("#bib", "12@34"); ok("bib: invalid characters → Korean error, not saved", await p.isVisible("#bibErr") && !(await p.evaluate(() => (JSON.parse(localStorage.getItem("oncorun.prefs.v1") || "{}").bib || ""))));
+  await p.fill("#bib", " 1234 "); ok("bib: ' 1234 ' trimmed → saved as 1234 in oncorun.prefs.v1", !(await p.isVisible("#bibErr")) && await p.evaluate(() => JSON.parse(localStorage.getItem("oncorun.prefs.v1")).bib === "1234"));
+  ok("bib: input ≥44px tall, numeric keypad, max 12", await p.evaluate(() => { const b = document.getElementById("bib"); return b.getBoundingClientRect().height >= 44 && b.inputMode === "numeric" && b.maxLength === 12; }));
+  await p.reload(); await p.waitForLoadState("networkidle"); ok("bib persists after reload (editable)", (await p.inputValue("#bib")) === "1234");
+  await p.evaluate(() => window.scrollTo(0, document.getElementById("bib").getBoundingClientRect().top + scrollY - 200)); await p.screenshot({ path: SHOT + "17-setup-bib.png" });
+  await p.evaluate(() => window.scrollTo(0, 0));
+
   // ---- 워치 없음 · 걷기: move along the walk route
   let D = 0; const move = async (key, secs, kmh, stepS = 2) => { for (let t = 0; t < secs; t += stepS) { D += kmh / 3.6 * stepS; const [la, lo] = along(key, D);
       await ctx.setGeolocation({ latitude: la, longitude: lo, accuracy: 8 }); await p.clock.runFor(stepS * 1000); } };
   await p.click("#startBtn");
   ok("live screen + live map shown", await p.isVisible("#live") && await p.isVisible("#mapLive svg"));
+  ok("web lock mode: '휴대폰을 잠그고 주머니에' notice, NO wake lock by default", /잠그고 주머니에/.test(await p.textContent("#lockNote")) && await p.isVisible("#lockNote") && (await p.evaluate(() => window.__wake)) === 0);
   await move("walk", 20, 6.0, 1);
   const live = await p.evaluate(() => ({ spd: speedNum.textContent, zone: zoneBig.textContent, t: timer.textContent }));
   ok("GPS live speed ≈6 km/h → 중강도", Math.abs(parseFloat(live.spd) - 6) < 0.6 && live.zone === "중강도", JSON.stringify(live));
@@ -73,12 +84,24 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   // off-route: jump ~120 m east of route for a few fixes
   const [la0, lo0] = along("walk", D);
   for (let i = 0; i < 3; i++) { await ctx.setGeolocation({ latitude: la0, longitude: lo0 + 0.00135, accuracy: 8 }); await p.clock.runFor(2000); }
-  ok("off-route (>60 m) hint shown, progress held", await p.isVisible("#mapOff") && Math.abs((await p.evaluate(() => __oncorun.M.prev)) - D) < 30);
+  { const st = await p.evaluate(() => ({ prev: __oncorun.M.prev, off: __oncorun.M.off, d: __oncorun.M.snap && __oncorun.M.snap.d, rej: __oncorun.G.rej, hid: mapOff.hidden }));
+    ok("off-route (>60 m) hint shown, progress held", await p.isVisible("#mapOff") && Math.abs(st.prev - D) < 30, JSON.stringify({ ...st, D })); }
   await move("walk", 10, 6.0, 2); ok("back on route → hint hidden", !(await p.isVisible("#mapOff")));
+  // ---- 절전 화면 (optional): wake lock only while on, black full screen, repaint ~every 3 s, tap to exit
+  await p.click("#saverBtn"); await p.clock.runFor(200);
+  const sv = await p.evaluate(() => ({ vis: !saver.hidden, bg: getComputedStyle(saver).backgroundColor, body: document.body.classList.contains("saverOn"), wake: window.__wake, sp: svSpeed.textContent, z: svZone.textContent, t: svTime.textContent, km: svKm.textContent, talk: svTalk.textContent, msg: svWake.textContent, main: getComputedStyle(document.querySelector("main")).display }));
+  ok("절전 화면: black full screen with speed/zone/talk/time/km, wake lock requested, app hidden", sv.vis && sv.bg === "rgb(0, 0, 0)" && sv.body && sv.wake === 1 && /\d/.test(sv.sp) && /가벼운|중강도|고강도|멈춤/.test(sv.z) && /km/.test(sv.km) && sv.talk.length > 5 && /켜진 채/.test(sv.msg) && sv.main === "none", JSON.stringify(sv));
+  const paints = await p.evaluate(async () => { let n = 0; const mo = new MutationObserver((m) => { n += m.length; }); mo.observe(saver, { subtree: true, childList: true, characterData: true }); window.__mo = mo; window.__n = () => n; return 0; });
+  await move("walk", 12, 6.0, 1); const nPaint = await p.evaluate(() => { const n = window.__n(); window.__mo.disconnect(); return n; });
+  ok("절전 화면 repaints ≤ every 3 s (12 s → ≤ 4 updates × 6 fields)", nPaint <= 24 && nPaint > 0, `${nPaint} mutations`);
+  await p.screenshot({ path: SHOT + "18-saver-screen.png" });
+  await p.click("#saver"); await p.clock.runFor(200);
+  ok("tap → 절전 화면 closes, wake lock released (web default = lock mode)", !(await p.isVisible("#saver")) && (await p.evaluate(() => window.__wakeRel)) === 1 && await p.isVisible("#live"));
   await p.clock.runFor(32 * 60 * 1000 - (await p.evaluate(() => __oncorun.elapsed())) * 1000);
   await p.click("#finishBtn"); await p.clock.runFor(500);
   const sum = await p.evaluate(() => ({ zone: sumZone.textContent, pct: ringPct.textContent, eq: sumModEq.textContent, stats: stats.innerText, rem: sumRemain.textContent }));
   ok("walk 3.2km/32min → 6.0 km/h, 중강도, 32분, 21%", /중강도/.test(sum.zone) && sum.pct === "21%" && /환산 32분/.test(sum.eq) && /6\.0 km\/h/.test(sum.stats), JSON.stringify(sum));
+  ok("summary shows 배번 1234 + course + time + intensity", (await p.textContent("#sumBibNum")) === "1234" && await p.isVisible("#sumBib") && /코스\n걷기/.test(sum.stats) && /32:00/.test(sum.stats), sum.stats.split("\n").slice(0, 4).join("/"));
   ok("ring labelled '이번 운동 = 주 150분 중 21%'", (await p.textContent("#ringCap")) === "이번 운동 = 주 150분 중 21%");
   ok("MET ≈4.6–4.7", /약 4\.[67] MET/.test(sum.stats));
   ok("remaining suggestion", /남은 118분 = 하루 30분씩 4일 더/.test(sum.rem), sum.rem);
@@ -117,13 +140,14 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   ok("no coordinates in localStorage (history/prefs/active)", !/37\.5\d{2}|126\.9\d{2}|"lat"|"lng"|trail/.test(store));
   ok("in-memory trail cleared after finish", await p.evaluate(() => __oncorun.M.trail.length === 0));
   ok("history saved (2 sessions)", await p.evaluate(() => JSON.parse(localStorage.getItem("oncorun.history.v1")).length === 2));
+  ok("history entries carry 배번 (stored + shown)", await p.evaluate(() => JSON.parse(localStorage.getItem("oncorun.history.v1")).every((h) => h.bib === "1234")) && /배번 1234/.test(await p.textContent("#histList")));
   await p.locator("#histH").scrollIntoViewIfNeeded(); await p.click("#privacyCard summary"); await p.screenshot({ path: SHOT + "07-history-privacy.png" }); await p.click("#privacyCard summary");
   await p.evaluate(() => { const h = JSON.parse(localStorage.getItem("oncorun.history.v1")); h[0].label = '<img src=x onerror="window.__pwn=1">'; localStorage.setItem("oncorun.history.v1", JSON.stringify(h)); });
   await p.reload(); await p.clock.runFor(500);
   ok("stored HTML rendered as text, not executed", !(await p.evaluate(() => window.__pwn)) && /<img src=x/.test(await p.textContent("#histList")));
   await ctx.setOffline(true); await p.reload(); ok("offline reload works (SW cache incl. map/courses)", await p.isVisible("#startBtn") && await p.evaluate(() => !!document.querySelector("#mapPreview svg"))); await ctx.setOffline(false);
   await p.click("#privacyCard summary"); await p.click("#clearAll"); await p.waitForLoadState("load");
-  ok("기록 모두 지우기 clears storage", await p.evaluate(() => localStorage.getItem("oncorun.history.v1") === null));
+  ok("기록 모두 지우기 clears storage (incl. 배번)", await p.evaluate(() => localStorage.getItem("oncorun.history.v1") === null && !/1234/.test(localStorage.getItem("oncorun.prefs.v1") || "")) && (await p.inputValue("#bib")) === "");
 
   // ---- GPS denied → map without avatar
   const c2 = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, locale: "ko-KR", permissions: [] });
@@ -155,10 +179,13 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   // ---- Android native app (Capacitor WebView UA "; wv" + OncorunNative flag): no browser banners
   const c6 = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR",
     userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/141.0.0.0 Mobile Safari/537.36" });
-  await c6.addInitScript(() => { window.OncorunNative = { isNative: true, platform: "android", version: "1" }; });
+  await c6.addInitScript(() => { window.OncorunNative = { isNative: true, platform: "android", version: "1", backgroundGps: true }; });
   const p6 = await c6.newPage(); watch(p6); await p6.goto(BASE); await p6.waitForTimeout(300);
   ok("Android native app (wv UA + OncorunNative.isNative): no '크롬에서 열어 주세요' / '플레이스토어' / install / iOS banners", !(await p6.isVisible("#inAppBar")) && !(await p6.isVisible("#playBar")) && !(await p6.isVisible("#installBar")) && !(await p6.isVisible("#iosGuide")) && await p6.isVisible("#startBtn"));
-  await p6.screenshot({ path: SHOT + "16-android-native-start.png" }); await c6.close();
+  await p6.screenshot({ path: SHOT + "16-android-native-start.png" });
+  await p6.click("#startBtn"); await p6.waitForTimeout(300);
+  ok("Android app: '화면이 잠겨도 측정이 계속돼요' (no lock-mode explanation)", /화면이 잠겨도 측정이 계속돼요/.test(await p6.textContent("#lockNote")) && !/주머니에 넣어도 돼요/.test(await p6.textContent("#lockNote")));
+  await c6.close();
   const c7 = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, locale: "ko-KR", userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/141.0.0.0 Mobile Safari/537.36" });
   const p7 = await c7.newPage(); watch(p7); await p7.goto(BASE); await p7.waitForTimeout(300);
   ok("plain Android WebView (no native flag) still gets the 'open in Chrome' hint", await p7.isVisible("#inAppBar")); await c7.close();
@@ -166,6 +193,7 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   // ---- iPhone Safari (iOS UA, 390x844@3x)
   const c4 = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "ko-KR", userAgent: UA_IOS,
     geolocation: { latitude: COURSES.walk.path[0][0], longitude: COURSES.walk.path[0][1], accuracy: 8 }, permissions: ["geolocation"] });
+  await c4.addInitScript(() => { try { delete Navigator.prototype.wakeLock; } catch {} window.__wakeAsked = 0; });
   const p4 = await c4.newPage(); watch(p4); await p4.clock.install({ time: new Date("2026-11-07T10:25:00+09:00") }); await p4.goto(BASE);
   ok("iOS Safari: 홈 화면 추가 guide shown; no Play/in-app bars", await p4.isVisible("#iosGuide") && !(await p4.isVisible("#playBar")) && !(await p4.isVisible("#inAppBar")));
   await p4.screenshot({ path: SHOT + "20-iphone-setup-guide.png" });
@@ -173,9 +201,30 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p4.click("#startBtn"); D = 0;
   const move4 = async (secs, kmh, st) => { for (let t = 0; t < secs; t += st) { D += kmh / 3.6 * st; const [la, lo] = along("walk", D); await c4.setGeolocation({ latitude: la, longitude: lo, accuracy: 8 }); await p4.clock.runFor(st * 1000); } };
   await move4(400, 5.8, 2);
-  ok("iOS live: '화면을 켜 둔 채' notice + map avatar", await p4.isVisible("#iosLiveNote") && (await p4.getAttribute("#mapLive .mAvatar", "visibility")) === "visible");
+  ok("iOS lock mode: '잠그고 주머니에 넣어도 돼요' + '🏁 완주' reminder + map avatar", await p4.isVisible("#lockNote") && /잠그고 주머니에 넣어도 돼요/.test(await p4.textContent("#lockNote")) && /완주/.test(await p4.textContent("#lockNote")) && (await p4.getAttribute("#mapLive .mAvatar", "visibility")) === "visible");
   await p4.screenshot({ path: SHOT + "22-iphone-running.png" });
-  await p4.evaluate(() => window.scrollBy(0, document.querySelector("#iosLiveNote").getBoundingClientRect().top - 8)); await p4.screenshot({ path: SHOT + "23-iphone-running-map.png" });
+  await p4.evaluate(() => window.scrollBy(0, document.querySelector("#lockNote").getBoundingClientRect().top - 8)); await p4.screenshot({ path: SHOT + "23-iphone-running-map.png" });
+  await p4.evaluate(() => window.scrollTo(0, 0)); await p4.screenshot({ path: SHOT + "25-iphone-lock-mode-start.png" });
+  // simulate ~6 min with the screen locked: no timers, no GPS; then unlock and get a fix ~580 m further on
+  const before = await p4.evaluate(() => ({ e: __oncorun.elapsed(), d: __oncorun.G.dist }));
+  await p4.clock.setSystemTime(new Date(await p4.evaluate(() => Date.now()) + 6 * 60000)); D += 5.8 / 3.6 * 360;
+  await p4.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await p4.clock.runFor(1000);
+  { const [la, lo] = along("walk", D); await c4.setGeolocation({ latitude: la, longitude: lo, accuracy: 8 }); } await p4.clock.runFor(2000);
+  const after = await p4.evaluate(() => ({ e: __oncorun.elapsed(), d: __oncorun.G.dist, gaps: __oncorun.G.gaps, note: gapText.textContent, vis: !gapNote.hidden }));
+  ok("unlock after ~6 min: gentle note '약 6분 … 전체 시간으로 강도를 계산해요' + 완주 reminder", after.vis && /약 6분/.test(after.note) && /전체 시간으로 강도를 계산해요/.test(after.note) && /완주/.test(await p4.textContent("#gapNote")), after.note);
+  ok("elapsed time is wall-clock across the lock (+6 min)", Math.abs(after.e - before.e - 363) < 5, `${Math.round(before.e)} → ${Math.round(after.e)} s`);
+  ok("lock gap: no straight-line distance added (anchor restarted)", after.gaps >= 1 && after.d - before.d < 15, `${Math.round(before.d)} → ${Math.round(after.d)} m`);
+  await p4.evaluate(() => window.scrollTo(0, 0)); await p4.screenshot({ path: SHOT + "26-iphone-return-from-lock.png" });
+  await p4.clock.runFor(32 * 60 * 1000 - (await p4.evaluate(() => __oncorun.elapsed())) * 1000);
+  await p4.click("#finishBtn"); await p4.clock.runFor(500);
+  const s4 = await p4.evaluate(() => ({ zone: sumZone.textContent, pct: ringPct.textContent, stats: stats.innerText, lock: !sumLock.hidden }));
+  ok("iOS result after lock = official 3.2 km / 32:00 → 6.0 km/h 중강도 21%; GPS distance labelled '잠금 중 제외'", /중강도/.test(s4.zone) && s4.pct === "21%" && /6\.0 km\/h/.test(s4.stats) && s4.lock && (!/GPS/.test(s4.stats) || /잠금 중 제외/.test(s4.stats)), JSON.stringify(s4));
+  await p4.screenshot({ path: SHOT + "27-iphone-lock-result.png" });
+  await p4.click("#againBtn"); await p4.click("#startBtn"); await p4.clock.runFor(500);
+  await p4.click("#saverBtn"); await p4.clock.runFor(300);
+  ok("iOS without Wake Lock: 절전 화면 says auto-lock may turn it off", await p4.isVisible("#saver") && /자동 잠금으로 화면이 꺼질 수 있어요/.test(await p4.textContent("#svWake")));
+  await p4.screenshot({ path: SHOT + "28-iphone-saver-no-wakelock.png" }); await p4.click("#saver");
+  await p4.click("#cancelBtn"); await p4.clock.runFor(300);
   const safe = await p4.evaluate(() => getComputedStyle(document.querySelector(".top")).paddingTop);
   ok("status-bar meta black-translucent + safe-area padding", (await p4.getAttribute('meta[name="apple-mobile-web-app-status-bar-style"]', "content")) === "black-translucent" && !!safe);
 

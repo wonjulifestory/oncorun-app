@@ -22,6 +22,11 @@ android/    안드로이드 Capacitor 프로젝트
 tools/sync_to_repo.sh   작업 폴더(/workspace/…) → 이 저장소로 다시 복사
 ```
 
+## 화면 잠금
+- 안드로이드 앱: `android/android/app/src/main/java/com/oncorun/pace/TrackerService.java`(위치 포그라운드 서비스, 메모리 버퍼) + `TrackerPlugin.java`(JS 연결) → `android/adapter/native-adapter.src.js`가 `navigator.geolocation.watchPosition`처럼 전달하고, 잠금 해제 시 놓친 위치를 순서대로 다시 넣어 줍니다.
+- 아이폰·웹: 백그라운드 GPS가 불가능해서 ‘잠금 모드’(공식 거리 ÷ 시간) + 선택 ‘절전 화면’.
+- 플레이 콘솔 입력 내용: `android/PLAY_CONSOLE_GUIDE.md`
+
 ## 테스트
 ```bash
 # PWA e2e (Chrome 필요: /usr/bin/google-chrome, playwright-core: /tmp/pw)
