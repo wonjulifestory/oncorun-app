@@ -1,0 +1,37 @@
+# 온코런 운동강도 (oncorun-pace-pwa)
+
+제2회 온코런(2026-11-07, 연세대 신촌캠퍼스) 참가자용 PWA. 정적 HTML/CSS/JS로 만들었고 빌드 단계가 없습니다. **아이폰(Safari)은 이 PWA를 쓰고, 안드로이드는 별도로 만드는 플레이스토어 앱을 씁니다.** 안드로이드 브라우저로 열면 플레이스토어 안내가 나옵니다(`config.js`의 `playStoreUrl`, 지금은 비어 있어 ‘준비 중’으로 표시).
+
+- `index.html`, `style.css`, `app.js` (UI·GPS·심박·기록), `intensity.js` (Compendium 2011 MET 보간, 강도 구간, 환산 분)
+- `manifest.json` (id, start_url, scope, standalone, 테마·배경 색, 192/512 + maskable 아이콘, screenshots), `sw.js` (버전별 캐시, 같은 출처 파일만 저장)
+- `privacy.html` 개인정보 처리방침(한국어), `_headers` Cloudflare Pages 보안 헤더
+- `.well-known/assetlinks.json`: **TWA 템플릿입니다.** `package_name`(`com.oncorun.pace`은 임시값)과 `sha256_cert_fingerprints`를 Play App Signing 키의 SHA-256 값으로 바꿔야 합니다(Play Console → 앱 무결성). 최종 도메인 루트(`https://<domain>/.well-known/assetlinks.json`)에서 제공돼야 하고, 하위 경로에 두면 인식되지 않습니다.
+- `icons/` (`tools/make_icons.py`, Pillow로 생성), `screenshots/`, `tests/e2e.cjs`
+
+## 로컬 실행·테스트
+    python3 -m http.server 8473 --bind 127.0.0.1
+    node tests/e2e.cjs http://127.0.0.1:8473/     # playwright-core + /usr/bin/google-chrome, 412x915 화면
+
+## TWA (나중에, 아직 패키지 안 만듦)
+배포 → `npx @bubblewrap/cli init --manifest https://<domain>/manifest.json` → 생성된 키의 SHA-256을 assetlinks에 입력 → 다시 배포.
+Play 등록용 개인정보 처리방침 URL: `https://<domain>/privacy.html`
+
+## 코스 지도 (공식 코스 지도)
+- 화면의 지도는 **공식 코스 그림 그대로**입니다: `img/course-walk.jpg`, `img/course-run.jpg` (원본 `ref/course-*.jpg`를 가로 900px·JPEG 80으로 줄임, 각 약 165KB, `sw.js`에서 캐시). 지도 서버·외부 요청 없음 (CSP `img-src 'self' data:` 그대로).
+- `courses.js` 필드: `img.px` = 공식 그림 위 코스 선(픽셀, 공식 진행 방향), `path` = 같은 코스를 실제 보행로에 맞춘 GPS용 위경도 선, `anchors` = GPS 경로 m ↔ 그림 선 px 대응(이름 있는 지점마다), `steps` = 공식 순서 문구, 달리기는 `turn`/`img.turnPx`(반환점).
+- 아바타는 GPS 위치를 `path`에 붙인(snap) 진행 거리로 그림 선 위를 움직이고, 지나온 부분은 노란색으로 칠합니다. 반환점 이후 같은 길을 돌아올 때는 앞으로 가는 쪽을 우선합니다.
+- 다시 만들기 (네트워크 불필요):
+  1. `python3 tools/trace_official.py` — 그림에서 남색(걷기)/빨간색(달리기) 선을 색으로 분리하고 안내점(GUIDE) 사이 최소 비용 경로로 추적 → `tools/official_trace.json`, 확인 그림 `/workspace/qa-oncorun/map/overlay-*.png`
+  2. `python3 tools/build_official_geo.py` — 랜드마크 10곳으로 그림↔위경도 아핀 변환(`tools/georef.py`, 오차 RMS 약 20m) 후 `ref/osm.json` 보행로에 맞춰 `courses.js` 작성
+  3. `sw.js`의 CACHE 버전 올리기
+- **주의(공식 그림은 축척이 정확하지 않음)**: 그림을 따라 맞춘 길이는 걷기 약 3.6km, 뛰기 약 4.0km입니다(공식 3.2 / 5km). 화면의 km는 진행 비율 × 공식 거리로 보여 줍니다. 그림의 반환점(약 37.5732, 126.9410, 안산자락길 ‘용천약수터·자연학습장’ 이정표 근처)보다 실제 반환점이 더 위라면 공식 GPX로 바꾸세요.
+- **공식 GPX로 바꾸기**: `python3 tools/gpx_to_course.py walk 공식-걷기.gpx` / `python3 tools/gpx_to_course.py run 공식-뛰기.gpx [--turn-lat .. --turn-lon ..]` → `path`만 바뀌고 공식 그림·문구는 유지, `anchors`는 새 경로에 다시 맞춥니다. 그다음 `sw.js` CACHE 버전을 올리세요.
+- 지도 데이터(GPS 경로): © OpenStreetMap contributors (ODbL).
+- 지나온 코스 표시는 측정하는 동안 화면(메모리)에만 있고 저장하지 않습니다. 기록에는 좌표가 들어가지 않습니다. 심박수도 평균만 남깁니다.
+- 배포할 때 `ref/`, `tools/`, `tests/`, `screenshots/` 폴더는 올리지 마세요(`img/`는 꼭 올려야 합니다).
+
+## iPhone (Safari)
+- Safari에서 열면 ‘홈 화면에 추가’ 3단계 안내 카드가 나옵니다. 홈 화면에서 실행 중이면 나오지 않습니다.
+- 카카오톡 등 앱 안 브라우저에서 열면 ‘Safari에서 열어 주세요’ 안내와 주소 복사 버튼이 나옵니다. 카카오톡에서는 `kakaotalk://web/openExternal`로 여는 ‘Safari로 열기’ 버튼도 나옵니다.
+- 측정 중에는 ‘화면을 켜 둔 채 들고 다니세요’ 안내가 나오고, 화면 꺼짐 방지(Wake Lock)를 시도합니다.
+- 상태 표시줄은 `black-translucent`이고, 노치·홈 바 영역(safe-area)만큼 여백을 둡니다.

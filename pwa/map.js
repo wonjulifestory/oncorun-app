@@ -1,0 +1,94 @@
+"use strict";
+// Official course map: the organiser's course image (img/course-*.jpg, same origin) with the route traced in
+// image pixels (courses.js img.px). GPS fixes snap to the same route matched to real walkways (courses.js path);
+// anchors map metres-along-GPS-route -> pixels-along-image-route so the avatar sits on the drawn line.
+(function (g) {
+  const NS = "http://www.w3.org/2000/svg";
+  const R = Math.PI / 180;
+  function svg(tag, attrs, parent) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+  function hav(a, b) { const dLa = (b[0] - a[0]) * R, dLo = (b[1] - a[1]) * R;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * R) * Math.cos(b[0] * R) * Math.sin(dLo / 2) ** 2; return 2 * 6371000 * Math.asin(Math.sqrt(h)); }
+  const cumOf = (pts, d) => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + d(pts[i - 1], pts[i])); return c; };
+
+  function Course(c) {
+    this.c = c; const p = c.path; this.lat0 = p[0][0]; this.lon0 = p[0][1]; this.k = Math.cos(this.lat0 * R);
+    this.m = p.map((q) => this.toM(q)); // local metres (x east, y north)
+    this.cum = cumOf(this.m, (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]));
+    this.len = this.cum[this.cum.length - 1];
+    this.px = c.img.px; this.pcum = cumOf(this.px, (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])); this.plen = this.pcum[this.pcum.length - 1];
+    this.anchors = c.anchors || [[0, 0], [this.len, this.plen]];
+  }
+  Course.prototype.toM = function (q) { return [(q[1] - this.lon0) * 111320 * this.k, (q[0] - this.lat0) * 110540]; };
+  // Nearest point on route; prefers segments near the previous progress so loops/out-and-back don't jump.
+  Course.prototype.snap = function (q, prev) {
+    const P = this.toM(q);
+    // score = distance + penalty for going backwards, so on shared out-and-back paths the forward leg wins ties
+    const scan = (lo, hi) => { let b = null;
+      for (let i = 1; i < this.m.length; i++) {
+        if (this.cum[i] < lo || this.cum[i - 1] > hi) continue;
+        const A = this.m[i - 1], B = this.m[i], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1e-9;
+        const t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2));
+        const x = A[0] + t * dx, y = A[1] + t * dy, d = Math.hypot(P[0] - x, P[1] - y);
+        const along = this.cum[i - 1] + t * Math.sqrt(L2), sc = d + (prev != null && along < prev ? (prev - along) * 0.5 : 0);
+        if (!b || sc < b.sc) b = { d, x, y, along, sc };
+      } return b; };
+    let best = null;
+    if (prev != null) { best = scan(prev - 80, prev + 350); if (best && best.d > 60) best = null; }
+    else { best = scan(-1, this.len * 0.3); if (best && best.d > 60) best = null; } // start and finish share the stadium: begin on the outbound leg
+    if (!best) { best = scan(-1, Infinity); if (prev != null && best.along < prev - 150 && best.along < this.len * 0.15 && prev > this.len * 0.6) best.along = Math.max(best.along, prev); }
+    return best;
+  };
+  // metres along GPS route -> pixels along the image route (piecewise linear between landmarks)
+  Course.prototype.toPx = function (along) {
+    const A = this.anchors; if (along <= 0) return 0;
+    for (let i = 1; i < A.length; i++) if (along <= A[i][0]) { const a = A[i - 1], b = A[i]; return a[1] + (b[1] - a[1]) * (along - a[0]) / ((b[0] - a[0]) || 1); }
+    return this.plen;
+  };
+  // point + index on the image route at pixel distance s
+  Course.prototype.pxAt = function (s) {
+    const P = this.px, C = this.pcum; s = Math.max(0, Math.min(this.plen, s));
+    let i = 1; while (i < C.length - 1 && C[i] < s) i++;
+    const t = (s - C[i - 1]) / ((C[i] - C[i - 1]) || 1);
+    return { x: P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, y: P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t, i };
+  };
+
+  // opts: { act: 'walk'|'run', live: bool }. Live view pans vertically to follow the avatar; big view shows the whole map.
+  function CourseMap(el, course, opts) { this.el = el; this.course = course; this.opts = opts || {}; this.big = false; this.render(); }
+  CourseMap.prototype.render = function () {
+    const C = this.course, el = this.el, im = C.c.img; while (el.firstChild) el.removeChild(el.firstChild);
+    this.W = im.w; this.H = im.h;
+    const s = svg("svg", { viewBox: `0 0 ${im.w} ${im.h}`, preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": `${C.c.name} 공식 코스 지도` }, el);
+    this.svg = s;
+    svg("image", { href: im.src, x: 0, y: 0, width: im.w, height: im.h, class: "mImg" }, s);
+    const pts = C.px.map((p) => p.join(",")).join(" ");
+    this.route = svg("polyline", { points: pts, class: "mRoute" }, s); // invisible hit-line on the drawn route (kept for tests/QA)
+    this.done = svg("polyline", { points: "", class: "mDone" }, s);
+    this.doneHi = svg("polyline", { points: "", class: "mDoneHi" }, s);
+    if (im.turnPx) svg("circle", { cx: im.turnPx[0], cy: im.turnPx[1], r: 26, class: "mTurn" }, s); // 반환점 (drawn on the image; ring = focus for tests/QA)
+    this.avatar = svg("g", { class: "mAvatar", visibility: "hidden" }, s);
+    this.ring = svg("circle", { r: 30, class: "mRing", "stroke-width": 8 }, this.avatar);
+    svg("circle", { r: 25, fill: "#fff" }, this.avatar);
+    this.icon = svg("image", { href: this.opts.act === "run" ? "icons/avatar-run.svg" : "icons/avatar-walk.svg", x: -22, y: -22, width: 44, height: 44 }, this.avatar);
+    this.view();
+  };
+  CourseMap.prototype.setBig = function (on) { this.big = !!on; this.view(); };
+  // live (small) view: full width of the map, a window that follows the avatar
+  CourseMap.prototype.view = function () {
+    if (!this.opts.live || this.big) { this.svg.setAttribute("viewBox", `0 0 ${this.W} ${this.H}`); this.svg.setAttribute("preserveAspectRatio", "xMidYMid meet"); return; }
+    const r = this.el.getBoundingClientRect(), asp = r.width > 0 && r.height > 0 ? r.height / r.width : 0.58;
+    const w = this.W, h = Math.min(this.H, w * asp), cy = this.avatarXY ? this.avatarXY[1] : this.course.px[0][1];
+    const y = Math.max(0, Math.min(this.H - h, cy - h / 2));
+    this.svg.setAttribute("viewBox", `0 ${y.toFixed(0)} ${w} ${h.toFixed(0)}`); this.svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+  };
+  // along: metres along the GPS route (null = no position yet)
+  CourseMap.prototype.setProgress = function (along, color) {
+    const C = this.course;
+    if (along == null) { this.avatar.setAttribute("visibility", "hidden"); this.done.setAttribute("points", ""); this.doneHi.setAttribute("points", ""); this.avatarXY = null; this.view(); return; }
+    const s = C.toPx(along), p = C.pxAt(s);
+    const pts = C.px.slice(0, p.i).concat([[p.x, p.y]]).map((q) => `${(+q[0]).toFixed(1)},${(+q[1]).toFixed(1)}`).join(" ");
+    this.done.setAttribute("points", pts); this.doneHi.setAttribute("points", pts);
+    this.avatar.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`); this.avatar.setAttribute("visibility", "visible");
+    this.ring.setAttribute("stroke", color || "#475569"); this.avatarXY = [p.x, p.y]; this.pxAlong = s; this.view();
+  };
+  g.OncoMap = { Course, CourseMap, hav };
+})(window);

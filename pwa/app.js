@@ -1,0 +1,350 @@
+"use strict";
+// 온코런 운동강도 — all data stays on the device (localStorage). No innerHTML/eval anywhere.
+(() => {
+  const I = window.Intensity;
+  const $ = (id) => document.getElementById(id);
+  const K = { prefs: "oncorun.prefs.v1", hist: "oncorun.history.v1", active: "oncorun.active.v1" };
+  const COURSES = { walk: { key: "walk", label: "걷기 3.2km", km: 3.2, act: "walk" }, run: { key: "run", label: "뛰기 5km", km: 5, act: "run" } };
+
+  // ---------- safe DOM helper ----------
+  function el(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    if (props) for (const [k, v] of Object.entries(props)) {
+      if (k === "class") n.className = v; else if (k === "style") Object.assign(n.style, v); else n.setAttribute(k, v);
+    }
+    for (const c of kids) if (c != null) n.append(c instanceof Node ? c : String(c));
+    return n;
+  }
+  const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const num = (v, lo, hi) => { const x = Number(v); return Number.isFinite(x) && x >= lo && x <= hi ? x : null; };
+  const fmtTime = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(x).padStart(2, "0"); };
+  const fmtMin = (m) => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
+  const f1 = (x) => (Math.round(x * 10 + 1e-6) / 10).toFixed(1);
+
+  // ---------- prefs ----------
+  const prefs = Object.assign({ mode: "nowatch", course: "walk", weight: null, age: null, gps: true }, load(K.prefs, {}));
+  if (!["walk","run"].includes(prefs.course)) prefs.course = "walk";
+  const savePrefs = () => save(K.prefs, prefs);
+  function course() {
+    return COURSES[prefs.course];
+  }
+  const hrMax = () => (num(prefs.age, 10, 100) ? 220 - prefs.age : null);
+  function hrZone(bpm) { const mx = hrMax(); if (!mx || !bpm) return null; const p = bpm / mx;
+    return { pct: p * 100, zone: p >= 0.77 ? I.ZONES.vigorous : p >= 0.64 ? I.ZONES.moderate : I.ZONES.light }; }
+
+  // ---------- setup UI ----------
+  function setChecked(sel, attr, val) { document.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-checked", String(b.dataset[attr] === val))); }
+  function renderSetup() {
+    setChecked("[data-mode]", "mode", prefs.mode); setChecked("[data-course]", "course", prefs.course);
+    $("watchPanel").hidden = prefs.mode !== "watch";
+    $("weight").value = prefs.weight ?? ""; $("age").value = prefs.age ?? ""; $("useGps").checked = !!prefs.gps;
+    const bt = !!(navigator.bluetooth && window.isSecureContext);
+    $("btBox").hidden = !bt; $("btUnsupported").hidden = bt;
+    const mx = hrMax();
+    $("hrRange").textContent = mx ? `최대 심박수 약 ${mx} · 중강도 ${Math.round(mx * 0.64)}~${Math.round(mx * 0.76)} bpm · 고강도 ${Math.round(mx * 0.77)} bpm 이상` : "나이를 넣으면 심박 구간을 알려 드려요.";
+    renderTarget();
+  }
+  // ---------- course map (official course image + traced route, same-origin, offline) ----------
+  const MAPS = {}; const geo = (key) => (MAPS[key] ||= new OncoMap.Course(window.ONCORUN_COURSES[key]));
+  let previewKey = null;
+  function renderPreview() {
+    const c = course(); if (previewKey === c.key) return; previewKey = c.key;
+    new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act });
+    $("courseTitle").textContent = `${c.label} 공식 코스`;
+    $("courseSteps").textContent = (geo(c.key).c.steps || []).join(" → ");
+  }
+  const M = { view: null, prev: null, trail: [], snap: null, off: false };
+  function mapStart(resume) {
+    const c = S.course; if (!c.key) c.key = c.act === "run" ? "run" : "walk";
+    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true });
+    if (!resume) M.prev = null; M.trail = []; M.snap = null; M.off = false; mapInfo();
+  }
+  function mapOnFix(lat, lng) {
+    if (!M.view) return;
+    const sn = M.view.course.snap([lat, lng], M.prev);
+    M.off = sn.d > 60; if (!M.off) M.prev = sn.along; M.snap = sn; mapInfo();
+  }
+  function mapInfo(zoneColor) {
+    if (!M.view) return;
+    const C = M.view.course, haveFix = M.snap && G.id != null;
+    M.view.setProgress(haveFix && M.prev != null ? M.prev : null, zoneColor);
+    $("mapOff").hidden = !(haveFix && M.off);
+    if (!haveFix) { $("mapProg").textContent = S.gps && G.id != null ? "GPS 신호를 찾으면 내 위치가 보여요" : "GPS가 꺼져 있어 코스만 보여요"; return; }
+    const frac = Math.max(0, Math.min(1, (M.prev ?? 0) / C.len));
+    $("mapProg").textContent = `${f1(frac * S.course.km)} / ${S.course.km}km · ${Math.round(frac * 100)}%`;
+  }
+  const toggleBig = (on) => { $("mapWrap").classList.toggle("big", on); $("mapClose").hidden = !on; document.body.style.overflow = on ? "hidden" : ""; if (M.view) M.view.setBig(on);
+    if (on && M.view && M.view.avatarXY) { const el = $("mapLive"), sv = el.querySelector("svg"); requestAnimationFrame(() => { el.scrollTop = Math.max(0, M.view.avatarXY[1] / M.view.H * sv.getBoundingClientRect().height - el.clientHeight / 2); }); } };
+  const togglePreview = (on) => { $("mapCard").classList.toggle("big", on); $("previewClose").hidden = !on; document.body.style.overflow = on ? "hidden" : ""; };
+  $("mapPreview").addEventListener("click", () => togglePreview(!$("mapCard").classList.contains("big")));
+  $("mapPreview").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("mapPreview").click(); } });
+  $("previewClose").addEventListener("click", (e) => { e.stopPropagation(); togglePreview(false); });
+  $("mapLive").addEventListener("click", () => toggleBig(!$("mapWrap").classList.contains("big")));
+  $("mapLive").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("mapLive").click(); } });
+  $("mapClose").addEventListener("click", (e) => { e.stopPropagation(); toggleBig(false); });
+
+  function renderTarget() {
+    renderPreview();
+    const c = course(), box = $("targetCard"); clear(box);
+    const { lo, hi } = I.MOD_BAND, tFast = I.minutesFor(c.km, hi), tSlow = I.minutesFor(c.km, lo);
+    box.append(el("h3", null, `${c.label} · 중강도 목표`));
+    if (c.act === "walk") {
+      box.append(el("p", { class: "strong" }, `약 ${Math.round(tFast)}~${Math.round(tSlow)}분에 완주 (시속 ${lo}~${hi}km, 1km에 ${I.paceStr(hi)}~${I.paceStr(lo)})`));
+    } else {
+      box.append(el("p", { class: "strong" }, `뛰기 시작하면 대부분 고강도예요 (아주 느린 조깅 시속 6.4km ≈ 6 MET).`),
+        el("p", { class: "small" }, `중강도로 하려면 빠르게 걷기(시속 ${lo}~${hi}km, 약 ${Math.round(tFast)}~${Math.round(tSlow)}분)나 걷다 뛰다를 섞으세요. 오르막에선 속도를 줄이세요.`));
+    }
+    const rows = c.act === "walk"
+      ? [["light", "시속 4km 이하 · 산책", `${Math.round(I.minutesFor(c.km, 4))}분 넘게`], ["moderate", `시속 ${lo}~${hi}km · 빠르게 걷기`, `${Math.round(tFast)}~${Math.round(tSlow)}분`], ["vigorous", "시속 7km 이상 · 아주 빠르게/뛰기", `${Math.round(I.minutesFor(c.km, 7))}분 이내`]]
+      : [["moderate", `빠르게 걷기 시속 ${lo}~${hi}km`, `${Math.round(tFast)}~${Math.round(tSlow)}분`], ["vigorous", "가볍게 뛰기 시속 8km (8.3 MET)", `약 ${Math.round(I.minutesFor(c.km, 8))}분`], ["vigorous", "달리기 시속 9.7km (9.8 MET)", `약 ${Math.round(I.minutesFor(c.km, 9.7))}분`]];
+    for (const [z, a, b] of rows) box.append(el("div", { class: "row" }, el("span", null, el("i", { class: "dot", style: { background: I.ZONES[z].color } }), `${I.ZONES[z].label} · ${a}`), el("b", null, b)));
+  }
+  document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { prefs.mode = b.dataset.mode; savePrefs(); renderSetup(); }));
+  document.querySelectorAll("[data-course]").forEach((b) => b.addEventListener("click", () => { prefs.course = b.dataset.course; savePrefs(); renderSetup(); }));
+  $("weight").addEventListener("input", (e) => { prefs.weight = num(e.target.value, 25, 200); savePrefs(); });
+  $("age").addEventListener("input", (e) => { prefs.age = num(e.target.value, 10, 100); savePrefs(); renderSetup(); });
+  $("useGps").addEventListener("change", (e) => { prefs.gps = e.target.checked; savePrefs(); });
+
+  // ---------- heart rate (Web Bluetooth 0x180D + manual) ----------
+  const hr = { bpm: null, at: 0, src: null, device: null, sum: 0, n: 0 }; // running average only (no per-reading list)
+  function setHr(bpm, src) {
+    const v = num(bpm, 30, 230); if (!v) return false;
+    hr.bpm = Math.round(v); hr.at = Date.now(); hr.src = src; if (S.running) { hr.sum += hr.bpm; hr.n++; } renderHr(); return true;
+  }
+  async function connectBt() {
+    try {
+      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] });
+      hr.device = dev; $("btConnect").textContent = "연결 중…";
+      const srv = await dev.gatt.connect();
+      const ch = await (await srv.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
+      ch.addEventListener("characteristicvaluechanged", (e) => { const d = e.target.value, f = d.getUint8(0); setHr(f & 1 ? d.getUint16(1, true) : d.getUint8(1), "bt"); });
+      await ch.startNotifications();
+      dev.addEventListener("gattserverdisconnected", () => { hr.src = null; $("btConnect").textContent = "블루투스로 심박수 다시 연결"; renderHr(); });
+      $("btConnect").textContent = `✅ ${dev.name || "심박계"} 연결됨`;
+    } catch (e) {
+      $("btConnect").textContent = "블루투스로 심박수 연결";
+      if (e && e.name !== "NotFoundError") alert("연결하지 못했어요. 워치의 ‘심박 방송’ 기능을 켰는지 확인하거나 직접 입력해 주세요.");
+    }
+  }
+  $("btConnect").addEventListener("click", connectBt);
+  $("hrSave").addEventListener("click", () => { const inp = $("hrManual"); if (setHr(inp.value, "manual")) inp.value = ""; else alert("심박수는 30~230 사이 숫자로 넣어 주세요."); });
+  $("hrManual").addEventListener("keydown", (e) => { if (e.key === "Enter") $("hrSave").click(); });
+  function renderHr() {
+    $("hrCard").hidden = prefs.mode !== "watch"; if (prefs.mode !== "watch") return;
+    const stale = hr.src === "manual" ? Date.now() - hr.at > 5 * 60e3 : Date.now() - hr.at > 15e3;
+    $("hrNum").textContent = hr.bpm && !stale ? hr.bpm : "–";
+    const z = hr.bpm && !stale ? hrZone(hr.bpm) : null, zb = $("hrZone");
+    zb.className = "hrZone" + (z ? " " + z.zone.key : "");
+    zb.textContent = z ? `${z.zone.label} · ${Math.round(z.pct)}%` : hrMax() ? "–" : "나이 입력 필요";
+    $("hrSrc").textContent = hr.src === "bt" ? "블루투스로 실시간 수신 중" : hr.bpm ? `직접 입력 · ${fmtTime((Date.now() - hr.at) / 1000)} 전` : "워치 화면의 심박수를 보고 입력하세요. (애플워치는 직접 입력만 가능)";
+  }
+
+  // ---------- session / timer ----------
+  const S = { running: false, paused: false, startTs: 0, accMs: 0, segStart: 0, course: null, mode: "nowatch", gps: false };
+  const elapsed = () => (S.accMs + (S.running && !S.paused ? Date.now() - S.segStart : 0)) / 1000;
+  const persistActive = () => save(K.active, { ...S, hrSum: hr.sum, hrN: hr.n, gpsDist: G.dist });
+  let tick = null, wake = null;
+  async function wakeOn() {
+    try { if ("wakeLock" in navigator && document.visibilityState === "visible") { wake = await navigator.wakeLock.request("screen"); $("wakeBadge").hidden = false; wake.addEventListener("release", () => { $("wakeBadge").hidden = true; }); } else throw 0; } catch { if (S.running && !PLAT.ios) { $("iosLiveNote").textContent = "📱 화면을 켜 둔 채 들고 다니세요. 화면이 꺼지면 GPS 측정이 멈출 수 있어요."; $("iosLiveNote").hidden = false; } }
+  }
+  document.addEventListener("visibilitychange", () => { if (S.running && !S.paused && document.visibilityState === "visible") wakeOn(); });
+
+  function show(id) { for (const s of ["setup", "live", "summary"]) $(s).hidden = s !== id; window.scrollTo(0, 0); }
+  function start(resume) {
+    if (!resume) Object.assign(S, { running: true, paused: false, startTs: Date.now(), accMs: 0, segStart: Date.now(), course: course(), mode: prefs.mode, gps: !!prefs.gps }), (hr.sum = 0), (hr.n = 0), (G.dist = 0);
+    $("liveCourse").textContent = `${S.course.label} · ${S.mode === "watch" ? "⌚ 워치 있음" : "📱 워치 없음"}`;
+    show("live"); renderHr(); updatePause(); mapStart(resume);
+    $("iosLiveNote").hidden = !PLAT.ios;
+    if (S.gps) gpsStart(); else gpsOff("GPS를 끄셨어요. 시간만 재고 있어요. 말하기 테스트로 강도를 확인하세요.");
+    wakeOn(); clearInterval(tick); tick = setInterval(render, 1000); render(); persistActive();
+  }
+  function updatePause() { $("pauseBtn").textContent = S.paused ? "▶ 계속" : "⏸ 일시정지"; $("timer").classList.toggle("paused", S.paused); }
+  $("startBtn").addEventListener("click", () => start(false));
+  $("pauseBtn").addEventListener("click", () => {
+    if (S.paused) { S.paused = false; S.segStart = Date.now(); wakeOn(); } else { S.accMs += Date.now() - S.segStart; S.paused = true; G.win = []; G.last = null; }
+    updatePause(); persistActive(); render();
+  });
+  $("cancelBtn").addEventListener("click", () => { if (confirm("측정을 취소할까요? 기록은 저장되지 않아요.")) stop(), show("setup"); });
+  function stop() { toggleBig(false); M.trail = []; M.view = null; clearInterval(tick); gpsStop(); S.running = false; localStorage.removeItem(K.active); try { wake && wake.release(); } catch {} }
+
+  // ---------- GPS (smoothed over ~12 s) ----------
+  const G = { id: null, win: [], last: null, rej: 0, dist: 0, kmh: null, acc: null, ok: false, startedAt: 0 };
+  const WIN = 12000, MAX_ACC = 30;
+  function hav(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+  function gpsOff(msg) { G.ok = false; G.kmh = null; $("gpsStatus").textContent = msg; }
+  function gpsStart() {
+    if (!("geolocation" in navigator)) return gpsOff("이 휴대폰에서는 GPS를 쓸 수 없어요. 시간만 재고 있어요.");
+    gpsStop(); G.startedAt = Date.now(); $("gpsStatus").textContent = "GPS 신호를 찾고 있어요… (하늘이 트인 곳에서 더 정확해요)";
+    G.id = navigator.geolocation.watchPosition(onPos, (e) => {
+      if (e.code === 1) { gpsStop(); M.snap = null; mapInfo(); gpsOff("위치 권한이 없어 시간만 재고 있어요. 말하기 테스트로 강도를 확인하세요."); }
+      else $("gpsStatus").textContent = "GPS 신호가 약해요. 시간은 계속 재고 있어요.";
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }
+  function gpsStop() { if (G.id != null) navigator.geolocation.clearWatch(G.id); G.id = null; G.win = []; G.last = null; }
+  function onPos(p) {
+    const c = p.coords, t = Date.now(); G.acc = c.accuracy;
+    if (!S.running || S.paused) return;
+    if (!(c.accuracy <= MAX_ACC)) { $("gpsStatus").textContent = `GPS 정확도가 낮아요(±${Math.round(c.accuracy)}m). 시간은 계속 재고 있어요.`; return; }
+    const pt = { lat: c.latitude, lng: c.longitude, t, spd: c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null };
+    // reject single-fix jumps (>30 km/h vs previous fix); after 3 in a row accept the new place as a restart
+    const prev = G.win[G.win.length - 1];
+    if (prev) { const dd = hav(prev, pt), dtt = (t - prev.t) / 1000; if (dtt > 0 && dd / dtt * 3.6 > 30) { if (++G.rej < 3) return; G.win = []; G.last = null; } }
+    G.rej = 0;
+    // distance from an anchor that only moves once we are clearly beyond GPS noise
+    const gate = Math.max(5, c.accuracy);
+    if (!G.last) G.last = pt; else { const d = hav(G.last, pt), dt = (t - G.last.t) / 1000; if (d >= gate) { if (dt > 0 && d / dt * 3.6 < 30) G.dist += d; G.last = pt; } }
+    G.win.push(pt); while (G.win.length && t - G.win[0].t > WIN) G.win.shift();
+    // speed = net displacement over the window (jitter cancels); tiny movement = 0 ('멈춤'); blend with device speed
+    const span = G.win.length > 1 ? (G.win[G.win.length - 1].t - G.win[0].t) / 1000 : 0;
+    const disp = G.win.length > 1 ? hav(G.win[0], G.win[G.win.length - 1]) : 0;
+    const sp = G.win.filter((w) => w.spd != null).map((w) => w.spd);
+    const geo = span >= 4 ? (disp < Math.max(4, 0.6 * c.accuracy) ? 0 : (disp / span) * 3.6) : null, dev = sp.length ? sp.reduce((a, b) => a + b, 0) / sp.length : null;
+    G.kmh = dev != null && geo != null ? (dev + geo) / 2 : dev ?? geo; G.ok = G.kmh != null;
+    mapOnFix(pt.lat, pt.lng);
+    $("gpsStatus").textContent = `GPS 측정 중 · 정확도 ±${Math.round(c.accuracy)}m · 이동 ${f1(G.dist / 1000)}km`;
+    render();
+  }
+
+  // ---------- live render ----------
+  function render() {
+    if (!S.running) return;
+    const e = elapsed(); $("timer").textContent = fmtTime(e);
+    const card = $("speedCard"); let z = null;
+    if (G.ok && G.kmh != null && !S.paused) {
+      const kmh = G.kmh < 0.8 ? 0 : G.kmh, met = I.metFor(S.course.act, kmh); z = kmh ? I.zoneFor(met) : null;
+      $("speedNum").textContent = f1(kmh); $("paceNow").textContent = I.paceStr(kmh); $("metNow").textContent = kmh ? f1(met) : "–";
+      $("zoneBig").textContent = z ? z.label : "멈춤";
+    } else {
+      $("speedNum").textContent = "–"; $("paceNow").textContent = "–"; $("metNow").textContent = "–";
+      $("zoneBig").textContent = S.paused ? "일시정지" : S.gps && G.id != null ? "GPS 신호 찾는 중…" : "시간만 측정 중";
+      if (S.gps && G.id != null && !G.ok && Date.now() - G.startedAt > 30000) $("gpsStatus").textContent = "GPS가 정확하지 않아요. 시간만 재고, 아래 완주 시간표와 말하기 테스트를 참고하세요.";
+    }
+    card.className = "speed zone-" + (z ? z.key : "none");
+    mapInfo(z ? z.color : "#475569");
+    $("talkNow").textContent = "";
+    $("talkNow").append("🗣️ ", z ? `지금 ${z.label}: ` : "지금 옆 사람과 말해 보세요. ", el("b", null, z ? z.talk : "말은 되지만 노래는 어렵다면 중강도!"));
+    const early = e < 180 && G.dist < 300; $("bandCard").hidden = early; if (!early) renderBand(e); if (S.mode === "watch") renderHr();
+    if (Math.floor(e) % 5 === 0) persistActive();
+  }
+  // finish-time band: where would I land if I crossed the line now?
+  function renderBand(e) {
+    const c = S.course, bar = $("bar"); clear(bar);
+    const tV = c.act === "walk" ? I.minutesFor(c.km, 7.0) : I.minutesFor(c.km, I.VIG_RUN_FROM);
+    const tM = I.minutesFor(c.km, I.MOD_BAND.hi), tL = I.minutesFor(c.km, c.act === "walk" ? 4.0 : I.MOD_BAND.lo);
+    const max = tL * 1.35, segs = c.act === "walk"
+      ? [["vigorous", 0, tV], ["moderate", tV, tL], ["light", tL, max]]
+      : [["vigorous", 0, tV], ["moderate", tV, tL], ["light", tL, max]];
+    for (const [k, a, b] of segs) bar.append(el("div", { class: "seg2", style: { width: ((b - a) / max) * 100 + "%", background: I.ZONES[k].color } }, I.ZONES[k].label));
+    for (const t of [tV, tL]) bar.append(el("span", { class: "tick", style: { left: (t / max) * 100 + "%" } }, `${Math.round(t)}분`));
+    const m = e / 60; bar.append(el("span", { class: "marker", style: { left: Math.min(100, (m / max) * 100) + "%" } }));
+    const z = I.zoneFor(I.metFor(c.act, c.km / Math.max(e / 3600, 1e-6)));
+    $("bandNote").textContent = e < 60 ? `${c.label} 완주 시간 기준 강도표예요.` : `지금 ${c.km}km 결승선이라면 → ${z.label} (평균 시속 ${f1(c.km / (e / 3600))}km)`;
+  }
+
+  // ---------- finish ----------
+  $("finishBtn").addEventListener("click", () => {
+    const secs = elapsed(), c = S.course, avg = c.km / Math.max(secs / 3600, 1e-6);
+    if (secs < 60 || avg > (c.act === "walk" ? 12 : 25)) { // e.g. 10 s would be 1,000+ km/h → not a real finish
+      if (!confirm(`기록이 너무 짧아요 (${fmtTime(secs)}). ${c.km}km를 다 돌기엔 짧아서 주간 목표에는 넣지 않아요. 측정을 끝낼까요?`)) return;
+      stop(); showTooShort(secs, c); return;
+    }
+    const r = I.summarize({ activity: c.act, km: c.km, seconds: secs, weightKg: num(prefs.weight, 25, 200) });
+    const hrAvg = hr.n ? Math.round(hr.sum / hr.n) : null;
+    const rec = { id: Date.now(), date: new Date().toISOString(), label: c.label, act: c.act, km: c.km, seconds: Math.round(secs), kmh: r.kmh, met: r.met, zone: r.zone, modEq: r.modEq, hrAvg, gpsKm: G.dist > 50 ? G.dist / 1000 : null };
+    const hist = load(K.hist, []); hist.unshift(rec); save(K.hist, hist.slice(0, 200));
+    stop(); showSummary(rec, r); renderHistory();
+  });
+  function weekStart(d = new Date()) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  const weekTotal = () => load(K.hist, []).filter((h) => new Date(h.date) >= weekStart()).reduce((a, h) => a + (Number(h.modEq) || 0), 0);
+  function showTooShort(secs, c) {
+    $("sumTitle").textContent = "측정을 끝냈어요"; const sz = $("sumZone"); sz.textContent = "기록이 너무 짧아요"; sz.style.background = "#475569";
+    $("ringPct").textContent = "0%"; $("ringCap").textContent = "이번 운동 = 주 150분 중 0% (기록 안 함)"; $("ringFg").style.strokeDashoffset = "326.73";
+    $("sumModEq").textContent = `${fmtTime(secs)} 동안 ${c.km}km를 완주하기는 어려워요. 이번 측정은 기록하지 않았어요.`;
+    clear($("stats")); const wk = weekTotal(), rem = Math.max(0, 150 - wk);
+    $("sumRemain").textContent = rem > 0 ? `이번 주 ${wk}분 · 남은 ${rem}분` : `이번 주 150분 목표 달성! (${wk}분) 👏`;
+    $("sumNote").textContent = "코스를 끝까지 돈 뒤 ‘완주’를 눌러 주세요."; show("summary");
+  }
+  function showSummary(rec, r) {
+    $("sumTitle").textContent = "수고하셨어요! 🎉"; const z = I.ZONES[r.zone], sz = $("sumZone"); sz.textContent = `${z.label} 운동이었어요`; sz.style.background = z.color;
+    const pct = Math.min(100, r.pct); $("ringPct").textContent = `${Math.round(r.pct)}%`; $("ringCap").textContent = `이번 운동 = 주 150분 중 ${Math.round(r.pct)}%`;
+    requestAnimationFrame(() => { $("ringFg").style.strokeDashoffset = String(326.73 * (1 - pct / 100)); });
+    $("sumModEq").textContent = r.zone === "light" ? "가벼운 강도는 중강도 시간으로 세지 않아요. 조금 더 빠르게 걸어 보세요!"
+      : `중강도 환산 ${r.modEq}분${r.zone === "vigorous" ? ` (고강도 ${Math.round(r.seconds / 60)}분 × 2)` : ""}`;
+    const st = $("stats"); clear(st);
+    const add = (k, v) => st.append(el("div", null, el("dt", null, k), el("dd", null, v)));
+    add("시간", fmtTime(r.seconds)); add("거리", `${rec.km}km`); add("평균 속도", `${f1(r.kmh)} km/h`); add("평균 페이스", `${r.pace} /km`);
+    add("운동 강도", `약 ${f1(r.met)} MET`); add("중강도 환산", `${r.modEq}분`);
+    if (r.kcal != null) add("소모 칼로리(추정치)", `약 ${Math.round(r.kcal)} kcal`);
+    if (rec.hrAvg) { const hz = hrZone(rec.hrAvg); add("평균 심박", `${rec.hrAvg} bpm${hz ? ` · ${hz.zone.label}` : ""}`); }
+    if (rec.gpsKm) add("GPS 측정 거리", `${f1(rec.gpsKm)}km`);
+    const wk = weekTotal(), rem = Math.max(0, 150 - wk);
+    $("sumRemain").textContent = rem > 0 ? `이번 주 ${wk}분 · 남은 ${rem}분 = 하루 30분씩 ${Math.ceil(rem / 30)}일 더!` : `이번 주 150분 목표 달성! (${wk}분) 👏`;
+    $("sumNote").textContent = "MET·칼로리는 코스 거리와 시간으로 계산한 성인 평균 추정치예요. 몸의 느낌과 말하기 테스트를 함께 보세요.";
+    show("summary");
+  }
+  $("againBtn").addEventListener("click", () => { show("setup"); renderSetup(); });
+
+  // ---------- history ----------
+  function renderHistory() {
+    const hist = load(K.hist, []), list = $("histList"); clear(list);
+    const wk = weekTotal(); $("weekMin").textContent = String(wk); $("weekBar").style.width = Math.min(100, (wk / 150) * 100) + "%";
+    if (!hist.length) list.append(el("li", null, "아직 기록이 없어요."));
+    for (const h of hist.slice(0, 20)) {
+      const z = I.ZONES[h.zone] || I.ZONES.light, d = new Date(h.date);
+      list.append(el("li", null, el("span", null, `${d.getMonth() + 1}/${d.getDate()} ${String(h.label)} · ${fmtTime(Number(h.seconds) || 0)}`),
+        el("span", null, el("span", { class: "zt", style: { background: z.color } }, z.label), ` ${Number(h.modEq) || 0}분`)));
+    }
+    $("clearHist").hidden = !hist.length;
+  }
+  function clearAll() { if (!confirm("이 휴대폰에 저장된 기록과 설정을 모두 지울까요?")) return; [K.hist, K.prefs, K.active].forEach((k) => localStorage.removeItem(k)); location.reload(); }
+  $("clearHist").addEventListener("click", clearAll); $("clearAll").addEventListener("click", clearAll);
+
+  // ---------- install hint & SW ----------
+  // ---------- platform: iPhone = this PWA, Android = Play Store app ----------
+  const UA = navigator.userAgent || "";
+  const PLAT = {
+    ios: /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
+    android: /Android/i.test(UA),
+    inApp: /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeApp|BAND\/|; wv\)/i.test(UA),
+    kakao: /KAKAOTALK/i.test(UA),
+  };
+  PLAT.iosOtherBrowser = PLAT.ios && /CriOS|FxiOS|EdgiOS|OPiOS|Whale|YaBrowser/i.test(UA);
+  const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const CFG = window.ONCORUN_CONFIG || {};
+  function setupPlatform() {
+    if (standalone() || (window.OncorunNative && window.OncorunNative.isNative)) return; // Android app (Capacitor WebView): no browser banners
+    if (PLAT.inApp) {
+      $("inAppBar").hidden = false;
+      if (PLAT.android) { $("inAppTitle").textContent = "크롬에서 열어 주세요"; $("inAppText").textContent = "앱 안의 브라우저에서는 GPS가 잘 안 될 수 있어요. ⋮ 메뉴 → ‘다른 브라우저로 열기’를 눌러 주세요."; }
+      if (PLAT.kakao) { const b = $("openExternal"); b.hidden = false; b.textContent = PLAT.android ? "크롬으로 열기" : "Safari로 열기";
+        b.addEventListener("click", () => { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); }); }
+    }
+    if (PLAT.ios && !PLAT.inApp && sessionStorage.getItem("oncorun.iosGuideClosed") !== "1") { $("iosGuide").hidden = false; $("iosNotSafari").hidden = !PLAT.iosOtherBrowser; }
+    if (PLAT.android) {
+      $("playBar").hidden = false; const a = $("playLink"), url = String(CFG.playStoreUrl || "");
+      if (/^https:\/\/play\.google\.com\//.test(url)) a.href = url; else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.textContent = "플레이스토어 앱 준비 중"; }
+    }
+  }
+  $("copyLink").addEventListener("click", async () => { try { await navigator.clipboard.writeText(location.href); $("copyLink").textContent = "복사됐어요 ✓"; } catch { prompt("주소를 길게 눌러 복사하세요", location.href); } });
+  $("iosGuideClose").addEventListener("click", () => { sessionStorage.setItem("oncorun.iosGuideClosed", "1"); $("iosGuide").hidden = true; });
+  // Desktop Chrome only: in-app install button. Android → Play Store, iOS → manual guide.
+  let deferred = null;
+  const setInstall = (on) => { $("installBtn").hidden = !on; $("installBar").hidden = !on || sessionStorage.getItem("oncorun.installDismissed") === "1"; };
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); if (PLAT.android) return; deferred = e; if (!standalone()) setInstall(true); });
+  window.addEventListener("appinstalled", () => { deferred = null; setInstall(false); });
+  async function doInstall() { if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; setInstall(false); }
+  $("installBtn").addEventListener("click", doInstall); $("installBtnTop").addEventListener("click", doInstall);
+  $("installClose").addEventListener("click", () => { sessionStorage.setItem("oncorun.installDismissed", "1"); $("installBar").hidden = true; });
+  setupPlatform();
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+
+  // ---------- boot (resume an active session after reload) ----------
+  renderSetup(); renderHistory();
+  const act = load(K.active, null);
+  if (act && act.running && act.course) { const { hrSum, hrN, hrSamples, gpsDist, ...rest } = act; Object.assign(S, rest); hr.sum = Number(hrSum) || 0; hr.n = Number(hrN) || 0; G.dist = gpsDist || 0; if (!S.paused) { /* time kept running while closed */ } start(true); }
+  window.__oncorun = { S, G, hr, elapsed, M, PLAT }; // test hook (read-only use)
+})();

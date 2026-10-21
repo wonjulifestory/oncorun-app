@@ -1,0 +1,29 @@
+# secrets — never commit
+keys/
+*.jks
+*.keystore
+keystore.properties
+local.properties
+.env*
+# deps / builds
+node_modules/
+android/www/
+android/dist/
+android/test-evidence/
+android/android/build/
+android/android/app/build/
+android/android/.gradle/
+android/android/capacitor-cordova-android-plugins/
+android/android/app/src/main/assets/public/
+android/android/app/src/main/assets/capacitor.config.json
+android/android/app/src/main/assets/capacitor.plugins.json
+android/android/app/src/main/res/xml/config.xml
+*.apk
+*.aab
+*.idsig
+.gradle/
+.idea/
+__pycache__/
+*.pyc
+*.log
+.DS_Store

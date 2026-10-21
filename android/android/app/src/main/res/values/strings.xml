@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">온코런 운동강도</string>
+    <string name="title_activity_main">온코런 운동강도</string>
+    <string name="package_name">com.oncorun.pace</string>
+    <string name="custom_url_scheme">com.oncorun.pace</string>
+</resources>

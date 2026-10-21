@@ -1,0 +1,7 @@
+node_modules/
+www/
+keys/
+android/app/build/
+android/build/
+android/.gradle/
+dist/

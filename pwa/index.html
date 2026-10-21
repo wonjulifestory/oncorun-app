@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>온코런 운동강도</title>
+<meta name="description" content="제2회 온코런 참가자용: 걷기·달리기 속도로 가벼운·중강도·고강도 운동을 익혀 보세요.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0d9488">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="온코런">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <img src="icons/icon-192.png" alt="" width="44" height="44">
+  <div><h1>온코런 운동강도</h1><p>제2회 온코런 · 2026.11.7(토) · 연세대 신촌캠퍼스</p></div>
+</header>
+
+<div id="installBar" class="installBar" hidden>
+  <span>📲 홈 화면에 앱으로 설치하면 더 편해요</span>
+  <button id="installBtnTop" class="btn primary">앱 설치</button>
+  <button id="installClose" class="btn link" aria-label="닫기">✕</button>
+</div>
+<div id="inAppBar" class="platBar warn" hidden>
+  <p class="strong" id="inAppTitle">Safari에서 열어 주세요</p>
+  <p class="small" id="inAppText">카카오톡 같은 앱 안의 브라우저에서는 GPS·홈 화면 추가가 잘 안 될 수 있어요. 오른쪽 아래(또는 위) <b>⋯ 메뉴 → ‘Safari로 열기’</b>를 눌러 주세요.</p>
+  <div class="row2"><button id="openExternal" class="btn primary" hidden>Safari로 열기</button><button id="copyLink" class="btn secondary">주소 복사</button></div>
+</div>
+<div id="playBar" class="platBar" hidden>
+  <p class="strong">🤖 안드로이드 휴대폰이세요?</p>
+  <p class="small">안드로이드는 <b>플레이스토어 앱</b>으로 쓰시면 화면 켜짐·워치 연결이 더 안정적이에요. 이 웹앱도 그대로 쓸 수 있어요.</p>
+  <a id="playLink" class="btn primary wide" href="#" rel="noopener noreferrer">플레이스토어에서 받기</a>
+</div>
+<main>
+<!-- ============ 1. 준비 화면 ============ -->
+<section id="setup" class="screen">
+  <section id="iosGuide" class="card iosGuide" hidden aria-labelledby="iosH">
+    <h2 id="iosH">📲 아이폰 홈 화면에 추가하기</h2>
+    <p class="small" id="iosNotSafari" hidden>지금 브라우저보다 <b>Safari</b>에서 추가하는 것을 권해요.</p>
+    <ol class="iosSteps">
+      <li><img src="icons/ios-share.svg" alt="" width="48" height="48"><span>Safari 아래쪽의 <b>공유 버튼</b>을 눌러요 <span class="small">(네모에서 화살표가 위로 나온 모양)</span></span></li>
+      <li><img src="icons/ios-add.svg" alt="" width="48" height="48"><span>메뉴를 위로 올려 <b>‘홈 화면에 추가’</b>를 눌러요</span></li>
+      <li><img src="icons/icon-192.png" alt="" width="48" height="48"><span>오른쪽 위 <b>‘추가’</b>를 누르면 홈 화면에 <b>온코런</b> 앱이 생겨요</span></li>
+    </ol>
+    <button id="iosGuideClose" class="btn link">나중에 할게요</button>
+  </section>
+  <h2 class="step"><span>1</span> 스마트워치가 있으세요?</h2>
+  <div class="choice two" role="radiogroup" aria-label="워치 여부">
+    <button class="opt" data-mode="nowatch" role="radio" aria-checked="true">
+      <span class="big">📱 워치 없음</span><span class="sub">휴대폰으로 속도 측정</span></button>
+    <button class="opt" data-mode="watch" role="radio" aria-checked="false">
+      <span class="big">⌚ 워치 있음</span><span class="sub">속도 + 심박수</span></button>
+  </div>
+
+  <div id="watchPanel" class="card watch" hidden>
+    <h3>심박수 연결</h3>
+    <div id="btBox">
+      <button id="btConnect" class="btn secondary wide">블루투스로 심박수 연결</button>
+      <p class="small">갤럭시워치(심박 방송 앱 사용)·가민·폴라·코로스 등 <b>심박 방송(브로드캐스트)</b> 기능을 켠 워치나 가슴 심박계를 연결할 수 있어요. 안 되면 아래처럼 직접 입력하세요.</p>
+    </div>
+    <p id="btUnsupported" class="note" hidden>이 브라우저는 블루투스 연결을 지원하지 않아요. <b>아이폰(사파리·크롬 모두)</b>에서는 웹 블루투스가 안 돼요. 아래처럼 <b>워치 화면의 심박수를 보고 직접 입력</b>해 주세요.</p>
+    <p class="note">⌚ <b>애플워치</b>는 심박수를 웹 앱에 보낼 수 없어요. 워치 화면에 보이는 심박수를 뛰면서 <b>직접 입력</b>해 주세요.</p>
+    <label class="field">나이 <span class="small">(최대 심박수 = 220 − 나이)</span>
+      <input id="age" type="number" inputmode="numeric" min="10" max="100" placeholder="예: 55"></label>
+    <p id="hrRange" class="small strong"></p>
+  </div>
+
+  <h2 class="step"><span>2</span> 오늘 코스를 고르세요</h2>
+  <div class="choice two" role="radiogroup" aria-label="코스">
+    <button class="opt" data-course="walk" role="radio" aria-checked="true"><span class="big">🚶 걷기</span><span class="sub">3.2km 교내 순환</span></button>
+    <button class="opt" data-course="run" role="radio" aria-checked="false"><span class="big">🏃 뛰기</span><span class="sub">5km 안산자락길</span></button>
+  </div>
+
+  <div class="card mapCard" id="mapCard">
+    <h3 class="mapTitle" id="courseTitle">걷기 3.2km 공식 코스</h3>
+    <div id="mapPreview" class="map preview" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
+    <p class="courseSteps" id="courseSteps"></p>
+    <p class="small center mapSmall">공식 코스 지도 · 지도를 누르면 크게 볼 수 있어요</p>
+    <button id="previewClose" class="btn primary mapClose" hidden>닫기</button>
+  </div>
+  <div id="targetCard" class="card target"></div>
+
+  <details class="card">
+    <summary>몸무게 입력 (선택 · 소모 칼로리 추정용)</summary>
+    <label class="field">몸무게(kg)<input id="weight" type="number" inputmode="decimal" min="25" max="200" placeholder="예: 60"></label>
+  </details>
+
+  <label class="check"><input id="useGps" type="checkbox" checked> 휴대폰 GPS로 지금 속도 보기</label>
+  <div class="card talkMini" aria-label="말하기 테스트 요약">
+    <b>🗣️ 말하기 테스트</b>
+    <span class="z-moderate">중강도 = 말은 되지만 노래는 어려움</span>
+    <span class="z-vigorous">고강도 = 몇 마디마다 숨 고르기</span>
+  </div>
+  <button id="startBtn" class="btn primary huge">▶ 시작</button>
+</section>
+
+<!-- ============ 2. 측정 화면 ============ -->
+<section id="live" class="screen" hidden>
+  <div class="liveTop"><span id="liveCourse"></span><span id="wakeBadge" class="badge" hidden>화면 켜짐 유지</span></div>
+  <div class="timer" id="timer" aria-live="off">00:00</div>
+
+  <div id="speedCard" class="speed zone-none">
+    <div class="speedLabel">지금 속도</div>
+    <div class="speedVal"><span id="speedNum">–</span><small>km/h</small></div>
+    <div class="zoneBig" id="zoneBig">GPS 신호 찾는 중…</div>
+    <div class="speedMeta"><span>페이스 <b id="paceNow">–</b> /km</span><span>약 <b id="metNow">–</b> MET</span></div>
+  </div>
+  <p id="gpsStatus" class="gps small"></p>
+  <div class="talkNow" id="talkNow">🗣️ 지금 옆 사람과 말해 보세요. <b>말은 되지만 노래는 어렵다면 중강도!</b></div>
+
+  <p id="iosLiveNote" class="note" hidden>📱 <b>화면을 켜 둔 채 들고 다니세요.</b> 아이폰은 화면이 꺼지거나 다른 앱으로 가면 GPS 측정이 멈춰요.</p>
+  <div id="mapWrap" class="mapWrap">
+    <div id="mapLive" class="map live" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
+    <div class="mapInfo"><b id="mapProg">–</b><span id="mapOff" class="offHint" hidden>코스에서 벗어났어요 · 가까운 코스로 돌아가 주세요</span></div>
+    <p class="small mapSmall">공식 코스 지도 · 지나온 코스는 노란색 · 누르면 크게 보기</p>
+    <button id="mapClose" class="btn primary mapClose" hidden>닫기</button>
+  </div>
+  <div id="hrCard" class="card hr" hidden>
+    <div class="hrRow">
+      <div><div class="speedLabel">심박수</div><div class="hrVal"><span id="hrNum">–</span><small>bpm</small></div></div>
+      <div class="hrZone" id="hrZone">–</div>
+    </div>
+    <div class="hrInput">
+      <input id="hrManual" type="number" inputmode="numeric" min="30" max="230" placeholder="워치 심박수">
+      <button id="hrSave" class="btn secondary">입력</button>
+    </div>
+    <p class="small" id="hrSrc">워치 화면의 심박수를 보고 입력하세요.</p>
+  </div>
+
+  <div class="card band" id="bandCard" hidden>
+    <div class="small strong" id="bandTitle">지금 결승선에 도착한다면?</div>
+    <div class="bar" id="bar"></div>
+    <div class="small" id="bandNote"></div>
+  </div>
+
+  <div class="ctrl">
+    <button id="pauseBtn" class="btn secondary huge">⏸ 일시정지</button>
+    <button id="finishBtn" class="btn finish huge">🏁 완주</button>
+  </div>
+  <button id="cancelBtn" class="btn link">측정 취소</button>
+</section>
+
+<!-- ============ 3. 결과 화면 ============ -->
+<section id="summary" class="screen" hidden>
+  <h2 class="center" id="sumTitle">수고하셨어요! 🎉</h2>
+  <div id="sumZone" class="sumZone"></div>
+  <div class="ringWrap">
+    <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+      <circle cx="60" cy="60" r="52" class="ringBg"/><circle cx="60" cy="60" r="52" class="ringFg" id="ringFg"/>
+    </svg>
+    <div class="ringText"><b id="ringPct">0%</b><span>주 150분 중<br>이번 운동</span></div>
+  </div>
+  <p class="center strong ringCap" id="ringCap"></p>
+  <p class="center strong" id="sumModEq"></p>
+  <dl class="stats" id="stats"></dl>
+  <p class="center remain" id="sumRemain"></p>
+  <p class="small center" id="sumNote"></p>
+  <button id="againBtn" class="btn primary huge">다시 측정하기</button>
+</section>
+
+<!-- ============ 항상 보이는 말하기 테스트 ============ -->
+<section class="card talk" aria-labelledby="talkH">
+  <h2 id="talkH">🗣️ 말하기 테스트</h2>
+  <ul class="talkList">
+    <li class="z-light"><b>가벼운</b><span>편하게 대화할 수 있어요</span></li>
+    <li class="z-moderate"><b>중강도</b><span>말은 되지만 노래는 어려워요</span></li>
+    <li class="z-vigorous"><b>고강도</b><span>몇 마디마다 숨을 골라야 해요</span></li>
+  </ul>
+  <ul class="caution">
+    <li>속도로 계산한 강도(MET)는 <b>성인 평균</b>이에요. 치료 중이거나 체력이 약하면 <b>말하기 테스트가 더 정확</b>해요.</li>
+    <li>심박수는 베타차단제 등 약이나 항암치료로 달라질 수 있어요. <b>몸의 느낌과 말하기 테스트가 우선</b>이에요.</li>
+    <li>안산자락길 <b>오르막에서는 속도를 줄이세요.</b> 같은 속도라도 더 힘들어요.</li>
+    <li class="stop">어지럽거나 가슴이 아프면 <b>즉시 멈추고</b> 주변 운영진에게 알리세요.</li>
+    <li>치료 중이시면 운동 강도를 <b>담당 의료진과 상의</b>하세요.</li>
+  </ul>
+</section>
+
+<section class="card" aria-labelledby="histH">
+  <h2 id="histH">📅 나의 기록</h2>
+  <div class="week"><div><b id="weekMin">0</b>분 / 150분</div><div class="wbar"><i id="weekBar"></i></div><p class="small">이번 주(월~일) 중강도 환산 합계</p></div>
+  <ol id="histList" class="hist"></ol>
+  <button id="clearHist" class="btn link" hidden>기록 모두 지우기</button>
+</section>
+
+<details class="card" id="privacyCard">
+  <summary>🔒 개인정보 안내</summary>
+  <ul class="caution">
+    <li>위치(GPS)와 심박수는 <b>이 휴대폰 안에서만</b> 속도·강도 계산에 쓰고, <b>어디에도 전송하지 않아요.</b></li>
+    <li>코스 지도는 앱 안에 들어 있는 공식 코스 그림이라 지도 서버에 접속하지 않아요. 지나온 코스 표시는 측정 중 화면에만 있고 끝나면 지워요.</li>
+    <li>위치 좌표는 저장하지 않아요. 기록에는 날짜·코스·시간·강도만 <b>이 휴대폰(브라우저)에만</b> 저장돼요.</li>
+    <li>서버, 광고, 분석 도구, 외부 글꼴을 전혀 쓰지 않아요. 위치·블루투스 권한은 <b>버튼을 누를 때만</b> 요청해요.</li>
+  </ul>
+  <button id="clearAll" class="btn secondary wide">기록 모두 지우기</button>
+</details>
+
+<details class="card" id="installCard">
+  <summary>📲 홈 화면에 추가하기</summary>
+  <button id="installBtn" class="btn primary wide" hidden>앱 설치</button>
+  <p><b>안드로이드(크롬)</b>: 위의 <b>‘앱 설치’</b> 버튼을 누르거나, 오른쪽 위 <b>⋮ 메뉴</b> → <b>‘앱 설치’</b> 또는 <b>‘홈 화면에 추가’</b></p>
+  <p><b>아이폰(사파리)</b>: 아래쪽 <b>공유 버튼(□↑)</b> → <b>‘홈 화면에 추가’</b> → <b>추가</b></p>
+  <p class="small">한 번 열어 두면 인터넷이 약해도 사용할 수 있어요.</p>
+</details>
+</main>
+
+<footer>
+  <p><b>출처</b>: Ainsworth BE 외, 2011 Compendium of Physical Activities (Med Sci Sports Exerc 2011) · WHO 신체활동 및 좌식행동 가이드라인(2020) · 보건복지부 한국인을 위한 신체활동 지침서 · 심박 구간: ACSM·CDC (최대심박수의 64~76% 중강도, 77% 이상 고강도)</p>
+  <p>고강도 1분 = 중강도 2분으로 환산해요. 칼로리와 심박 기준은 추정치예요.</p>
+  <p class="strong">이 앱은 의학적 조언을 대신하지 않습니다.</p>
+  <p><a href="privacy.html">개인정보 처리방침</a> · 문의: <a href="mailto:oncorun1885@gmail.com">oncorun1885@gmail.com</a></p>
+</footer>
+
+<script src="config.js"></script>
+<script src="intensity.js"></script>
+<script src="courses.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
