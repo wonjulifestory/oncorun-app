@@ -49,11 +49,13 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p.click('[data-course="walk"]');
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + "01-main-nowatch.png" });
 
+  ok("no 배번 → preview has no bib and no avatar", await p.evaluate(() => !document.querySelector("#mapPreview .mBib") && document.querySelector("#mapPreview .mAvatar").getAttribute("visibility") === "hidden"));
   // ---- 등록번호(배번): optional, validated, saved locally
   await p.locator("#bib").scrollIntoViewIfNeeded();
   await p.fill("#bib", "12@34"); ok("bib: invalid characters → Korean error, not saved", await p.isVisible("#bibErr") && !(await p.evaluate(() => (JSON.parse(localStorage.getItem("oncorun.prefs.v1") || "{}").bib || ""))));
   await p.fill("#bib", " 1234 "); ok("bib: ' 1234 ' trimmed → saved as 1234 in oncorun.prefs.v1", !(await p.isVisible("#bibErr")) && await p.evaluate(() => JSON.parse(localStorage.getItem("oncorun.prefs.v1")).bib === "1234"));
   ok("bib: input ≥44px tall, numeric keypad, max 12", await p.evaluate(() => { const b = document.getElementById("bib"); return b.getBoundingClientRect().height >= 44 && b.inputMode === "numeric" && b.maxLength === 12; }));
+  ok("배번 entered → bib avatar waits at START on the preview", await p.evaluate(() => { const a = document.querySelector("#mapPreview .mAvatar"), t = a.querySelector(".mBib .mBibNum"); return a.getAttribute("visibility") === "visible" && !!t && t.textContent === "1234" && a.classList.contains("hasBib"); }));
   await p.reload(); await p.waitForLoadState("networkidle"); ok("bib persists after reload (editable)", (await p.inputValue("#bib")) === "1234");
   await p.evaluate(() => window.scrollTo(0, document.getElementById("bib").getBoundingClientRect().top + scrollY - 200)); await p.screenshot({ path: SHOT + "17-setup-bib.png" });
   await p.evaluate(() => window.scrollTo(0, 0));
@@ -70,12 +72,19 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   ok("timer runs", live.t === "00:20", live.t);
   ok("'지금 결승선이라면' band hidden in the first minutes", !(await p.isVisible("#bandCard")));
   await p.click("#pauseBtn"); await p.clock.runFor(10000); ok("pause freezes timer", (await p.textContent("#timer")) === "00:20"); await p.click("#pauseBtn");
+  const pxA = await p.evaluate(() => __oncorun.M.view.pxAlong);
   await move("walk", 700, 6.0, 2); // ≈1.2 km
   const wm = await p.evaluate(() => { const M = __oncorun.M; const a = document.querySelector("#mapLive .mAvatar"); return { prog: mapProg.textContent, along: M.prev, d: M.snap.d, vis: a.getAttribute("visibility"), ring: a.querySelector(".mRing").getAttribute("stroke"), icon: a.querySelector("image").getAttribute("href"), trail: document.querySelector("#mapLive .mDoneHi").getAttribute("points").split(" ").length, xy: M.view.avatarXY, off: !mapOff.hidden }; });
   const wPct = Math.round(D / lenOf("walk") * 100);
   ok("walk ~1.2km: avatar on route, progress text", wm.vis === "visible" && wm.d < 3 && Math.abs(wm.along - D) < 30 && new RegExp(`^${(D / lenOf("walk") * 3.2).toFixed(1)} / 3\\.2km · ${wPct}%$`).test(wm.prog), JSON.stringify(wm));
   ok("avatar = walker icon, ring = 중강도 green, trail drawn, no off-route hint", /avatar-walk/.test(wm.icon) && wm.ring === "#15803d" && wm.trail > 5 && !wm.off);
   ok("band shown after ~3 min / 300 m", await p.isVisible("#bandCard"));
+  { const bb = await p.evaluate(() => { const v = __oncorun.M.view, a = document.querySelector("#mapLive .mAvatar"), t = a.querySelector(".mBibNum"), card = a.querySelector(".mBibCard");
+      const tr = t.getBoundingClientRect(), cr = card.getBoundingClientRect(), p = v.course.pxAt(v.course.toPx(__oncorun.M.prev));
+      return { txt: t.textContent, kids: t.children.length, px: v.pxAlong, tgt: v.targetPx, onRoute: Math.hypot(v.avatarXY[0] - p.x, v.avatarXY[1] - p.y), th: tr.height, inCard: tr.left >= cr.left && tr.right <= cr.right, fill: getComputedStyle(card).fill, num: getComputedStyle(t).fill }; });
+    ok("live map: avatar wears 배번 1234 (white bib, dark number, readable ≥12 css px)", bb.txt === "1234" && bb.kids === 0 && bb.inCard && bb.th >= 12 && bb.fill === "rgb(255, 255, 255)" && bb.num === "rgb(15, 23, 42)", JSON.stringify(bb));
+    ok("bib avatar advanced with progress and sits on the official route line", bb.px > pxA + 200 && Math.abs(bb.px - bb.tgt) < 1 && bb.onRoute < 1, JSON.stringify({ pxA, ...bb })); }
+  await p.evaluate(() => window.scrollBy(0, document.querySelector("#mapWrap").getBoundingClientRect().top - 120)); await p.screenshot({ path: SHOT + "31-bib-avatar-walk.png" });
   await p.locator("#speedCard").scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, document.querySelector("#speedCard").getBoundingClientRect().top - 8));
   await p.screenshot({ path: SHOT + "11-running-walk-map.png" });
   await p.click("#mapLive"); ok("tap map → enlarged", await p.evaluate(() => mapWrap.classList.contains("big")) && await p.isVisible("#mapClose"));
@@ -124,8 +133,13 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   ok("runner icon, ring 고강도 orange; 8 km/h 고강도; HR 135 → 고강도 82%", /avatar-run/.test(rm.icon) && rm.ring === "#c2410c" && rm.zone === "고강도" && /고강도 · 82%/.test(rm.hz));
   await p.evaluate(() => window.scrollBy(0, document.querySelector("#speedCard").getBoundingClientRect().top - 8));
   await p.screenshot({ path: SHOT + "13-running-run-map-turnaround.png" });
+  ok("run: bib avatar at 반환점 shows 1234, bib fully inside the map", await p.evaluate(() => { const a = document.querySelector("#mapLive .mAvatar"), c = a.querySelector(".mBibCard").getBoundingClientRect(), m = document.querySelector("#mapLive").getBoundingClientRect();
+    return a.querySelector(".mBibNum").textContent === "1234" && c.left >= m.left - 1 && c.right <= m.right + 1 && c.top >= m.top - 1 && c.bottom <= m.bottom + 1; }));
+  await p.evaluate(() => window.scrollBy(0, document.querySelector("#mapWrap").getBoundingClientRect().top - 120)); await p.screenshot({ path: SHOT + "32-bib-avatar-run.png" });
   await move("run", 240, 8.0, 3); // past the turnaround, on the way back (manual HR stays fresh < 5 min)
   const back = await p.evaluate(() => __oncorun.M.prev);
+  { const r = await p.evaluate(() => { const v = __oncorun.M.view, q = v.course.pxAt(v.pxAlong); return { px: v.pxAlong, turnPx: v.course.toPx(v.course.len) && v.course.c.img.turnPx, xy: v.avatarXY, q }; });
+    ok("after 반환점 the avatar walks back down the drawn line (pixel progress past the turn, still on the line)", r.px > (await p.evaluate(() => { const C = __oncorun.M.view.course, t = C.c.img.turnPx; let best = [1e9, 0]; for (let i = 0; i < C.px.length; i++) { const d = Math.hypot(C.px[i][0] - t[0], C.px[i][1] - t[1]); if (d < best[0]) best = [d, C.pcum[i]]; } return best[1]; })) && Math.hypot(r.xy[0] - r.q.x, r.xy[1] - r.q.y) < 1, JSON.stringify(r)); }
   ok("after 반환점 progress keeps increasing (out-and-back snapping)", Math.abs(back - D) < 40 && back > rm.along, `${Math.round(back)} vs ${Math.round(D)}`);
   await p.fill("#hrManual", "999"); await p.click("#hrSave"); { const hn = await p.textContent("#hrNum"); ok("HR validation rejects 999", hn === "135", hn); }
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + "05-running-watch-run.png" });
@@ -175,6 +189,24 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p3.evaluate(() => { const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = () => {}; window.dispatchEvent(e); });
   ok("Android: '플레이스토어' bar shown, link disabled until config URL set, no PWA install bar", await p3.isVisible("#playBar") && (await p3.getAttribute("#playLink", "aria-disabled")) === "true" && !(await p3.isVisible("#installBar")) && !(await p3.isVisible("#iosGuide")));
   await p3.screenshot({ path: SHOT + "14-android-playstore-hint.png" });
+  // ---- bib avatar unit checks (real rAF): XSS-safe text, invalid bib ignored, long bibs shrink to fit, smooth vs reduced motion
+  const bu = await p3.evaluate(async () => {
+    const mk = (bib) => { const d = document.createElement("div"); d.style.cssText = "width:390px;height:400px"; document.body.append(d); return new OncoMap.CourseMap(d, new OncoMap.Course(ONCORUN_COURSES.run), { act: "run", bib }); };
+    const evil = mk('<img src=x onerror="window.__pwn2=1">'), tag = mk("12-AB"), long = mk("123456789012");
+    long.setProgress(0); const lt = long.el.querySelector(".mBibNum").getBBox(), lc = long.el.querySelector(".mBibCard").getBBox();
+    const sm = mk("7"); sm.setProgress(0); sm.setProgress(800); const mid = sm.pxAlong, tgt = sm.targetPx;
+    await new Promise((r) => setTimeout(r, 1800)); const end = sm.pxAlong;
+    return { evil: !evil.el.querySelector(".mBib") && !evil.el.querySelector("img"), tag: tag.el.querySelector(".mBibNum").textContent, tagKids: tag.el.querySelector(".mBibNum").childElementCount,
+      fit: lt.width <= lc.width - 10, longTxt: long.el.querySelector(".mBibNum").textContent, mid, tgt, end };
+  });
+  ok("bib text is XSS-safe (HTML-like bib rejected, no markup), '12-AB' shown as plain text", bu.evil && bu.tag === "12-AB" && bu.tagKids === 0 && !(await p3.evaluate(() => window.__pwn2)), JSON.stringify(bu));
+  ok("12-character bib shrinks to fit inside the bib card", bu.fit && bu.longTxt === "123456789012", JSON.stringify(bu));
+  ok("avatar glides smoothly along the route (not an instant jump) and settles on the target", bu.mid < bu.tgt && Math.abs(bu.end - bu.tgt) < 0.5, JSON.stringify(bu));
+  await p3.emulateMedia({ reducedMotion: "reduce" });
+  ok("prefers-reduced-motion: avatar moves instantly (no animation)", await p3.evaluate(() => { const d = document.createElement("div"); document.body.append(d); const m = new OncoMap.CourseMap(d, new OncoMap.Course(ONCORUN_COURSES.walk), { act: "walk", bib: "1234" }); m.setProgress(0); m.setProgress(900); return Math.abs(m.pxAlong - m.targetPx) < 0.5; }));
+  // stored HTML-like bib in prefs is dropped by validation → plain avatar, never injected
+  await p3.evaluate(() => localStorage.setItem("oncorun.prefs.v1", JSON.stringify({ bib: '<svg onload="window.__pwn3=1">' }))); await p3.reload(); await p3.waitForTimeout(300);
+  ok("tampered stored bib → ignored (no bib, no script)", await p3.evaluate(() => !document.querySelector(".mBib") && !window.__pwn3) && (await p3.inputValue("#bib")) === "");
 
   // ---- Android native app (Capacitor WebView UA "; wv" + OncorunNative flag): no browser banners
   const c6 = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR",
@@ -208,9 +240,14 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   // simulate ~6 min with the screen locked: no timers, no GPS; then unlock and get a fix ~580 m further on
   const before = await p4.evaluate(() => ({ e: __oncorun.elapsed(), d: __oncorun.G.dist }));
   await p4.clock.setSystemTime(new Date(await p4.evaluate(() => Date.now()) + 6 * 60000)); D += 5.8 / 3.6 * 360;
+  const preLock = await p4.evaluate(() => ({ px: __oncorun.M.view.pxAlong, prev: __oncorun.M.prev }));
   await p4.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await p4.clock.runFor(1000);
+  { const est = await p4.evaluate(() => ({ prog: mapProg.textContent, est: document.querySelector("#mapLive .mAvatar").classList.contains("est"), px: __oncorun.M.view.pxAlong, bib: !!document.querySelector("#mapLive .mBib") }));
+    ok("unlock before the first fix: avatar moves forward to an estimate from my pace ('약 … (추정)'), no bib when none entered", est.est && /^약 .*\(추정\)$/.test(est.prog) && est.px > preLock.px && !est.bib, JSON.stringify({ ...est, pre: preLock.px })); }
   { const [la, lo] = along("walk", D); await c4.setGeolocation({ latitude: la, longitude: lo, accuracy: 8 }); } await p4.clock.runFor(2000);
   const after = await p4.evaluate(() => ({ e: __oncorun.elapsed(), d: __oncorun.G.dist, gaps: __oncorun.G.gaps, note: gapText.textContent, vis: !gapNote.hidden }));
+  { const a2 = await p4.evaluate(() => ({ prev: __oncorun.M.prev, est: document.querySelector("#mapLive .mAvatar").classList.contains("est"), prog: mapProg.textContent }));
+    ok("first fix after unlock: avatar snaps to the real spot (~580 m on), estimate cleared", Math.abs(a2.prev - D) < 40 && !a2.est && !/추정/.test(a2.prog), JSON.stringify({ ...a2, D: Math.round(D) })); }
   ok("unlock after ~6 min: gentle note '약 6분 … 전체 시간으로 강도를 계산해요' + 완주 reminder", after.vis && /약 6분/.test(after.note) && /전체 시간으로 강도를 계산해요/.test(after.note) && /완주/.test(await p4.textContent("#gapNote")), after.note);
   ok("elapsed time is wall-clock across the lock (+6 min)", Math.abs(after.e - before.e - 363) < 5, `${Math.round(before.e)} → ${Math.round(after.e)} s`);
   ok("lock gap: no straight-line distance added (anchor restarted)", after.gaps >= 1 && after.d - before.d < 15, `${Math.round(before.d)} → ${Math.round(after.d)} m`);

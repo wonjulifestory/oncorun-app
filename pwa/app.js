@@ -52,32 +52,42 @@
   }
   // ---------- course map (official course image + traced route, same-origin, offline) ----------
   const MAPS = {}; const geo = (key) => (MAPS[key] ||= new OncoMap.Course(window.ONCORUN_COURSES[key]));
-  let previewKey = null;
+  let previewKey = null, previewMap = null;
+  // with a 배번: my bib-wearing avatar waits at START on the preview map
+  const previewBib = () => { if (!previewMap) return; previewMap.setBib(prefs.bib); previewMap.setProgress(prefs.bib ? 0 : null); };
   function renderPreview() {
     const c = course(); if (previewKey === c.key) return; previewKey = c.key;
-    new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act });
+    previewMap = new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act, bib: prefs.bib }); previewBib();
     $("courseTitle").textContent = `${c.label} 공식 코스`;
     $("courseSteps").textContent = (geo(c.key).c.steps || []).join(" → ");
   }
-  const M = { view: null, prev: null, trail: [], snap: null, off: false };
+  const M = { view: null, prev: null, trail: [], snap: null, off: false, fixAt: 0 };
   function mapStart(resume) {
     const c = S.course; if (!c.key) c.key = c.act === "run" ? "run" : "walk";
-    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true });
-    if (!resume) M.prev = null; M.trail = []; M.snap = null; M.off = false; mapInfo();
+    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true, bib: prefs.bib });
+    if (!resume) M.prev = null; M.trail = []; M.snap = null; M.off = false; M.fixAt = elapsed(); mapInfo();
   }
   function mapOnFix(lat, lng) {
     if (!M.view) return;
-    const sn = M.view.course.snap([lat, lng], M.prev);
-    M.off = sn.d > 60; if (!M.off) M.prev = sn.along; M.snap = sn; mapInfo();
+    const sn = M.view.course.snap([lat, lng], M.prev, mapEstimate());
+    M.off = sn.d > 60; if (!M.off) { M.prev = sn.along; M.fixAt = elapsed(); } M.snap = sn; mapInfo();
+  }
+  // No on-route fix for a while (web lock mode: GPS sleeps with the screen): estimate from my own average pace so far.
+  // Only forward, never past the finish; null when there is nothing sensible to estimate from.
+  function mapEstimate() {
+    if (!M.view || M.prev == null || S.paused) return null;
+    const e = elapsed(), since = e - M.fixAt; if (since < 20 || M.prev < 100 || M.fixAt < 60) return null;
+    const vmax = S.course.act === "run" ? 4.5 : 2.2, rate = Math.max(0.5, Math.min(vmax, M.prev / M.fixAt));
+    return Math.min(M.view.course.len * 0.98, M.prev + rate * since);
   }
   function mapInfo(zoneColor) {
     if (!M.view) return;
-    const C = M.view.course, haveFix = M.snap && G.id != null;
-    M.view.setProgress(haveFix && M.prev != null ? M.prev : null, zoneColor);
+    const C = M.view.course, haveFix = M.snap && G.id != null, est = haveFix ? mapEstimate() : null, pos = est ?? M.prev;
+    M.view.setProgress(haveFix && pos != null ? pos : null, zoneColor, { estimate: est != null });
     $("mapOff").hidden = !(haveFix && M.off);
     if (!haveFix) { $("mapProg").textContent = S.gps && G.id != null ? "GPS 신호를 찾으면 내 위치가 보여요" : "GPS가 꺼져 있어 코스만 보여요"; return; }
-    const frac = Math.max(0, Math.min(1, (M.prev ?? 0) / C.len));
-    $("mapProg").textContent = `${f1(frac * S.course.km)} / ${S.course.km}km · ${Math.round(frac * 100)}%`;
+    const frac = Math.max(0, Math.min(1, (pos ?? 0) / C.len));
+    $("mapProg").textContent = `${est != null ? "약 " : ""}${f1(frac * S.course.km)} / ${S.course.km}km · ${Math.round(frac * 100)}%${est != null ? " (추정)" : ""}`;
   }
   const toggleBig = (on) => { $("mapWrap").classList.toggle("big", on); $("mapClose").hidden = !on; document.body.style.overflow = on ? "hidden" : ""; if (M.view) M.view.setBig(on);
     if (on && M.view && M.view.avatarXY) { const el = $("mapLive"), sv = el.querySelector("svg"); requestAnimationFrame(() => { el.scrollTop = Math.max(0, M.view.avatarXY[1] / M.view.H * sv.getBoundingClientRect().height - el.clientHeight / 2); }); } };
@@ -113,7 +123,7 @@
   $("bib").addEventListener("input", (e) => {
     const v = cleanBib(e.target.value), okv = !v || BIB_RE.test(v);
     $("bibErr").hidden = okv; e.target.setAttribute("aria-invalid", okv ? "false" : "true");
-    if (okv) { prefs.bib = v; savePrefs(); }
+    if (okv) { prefs.bib = v; savePrefs(); previewBib(); }
   });
   $("bib").addEventListener("blur", (e) => { if (BIB_RE.test(cleanBib(e.target.value)) || !e.target.value.trim()) e.target.value = prefs.bib || ""; });
 

@@ -20,7 +20,8 @@
   }
   Course.prototype.toM = function (q) { return [(q[1] - this.lon0) * 111320 * this.k, (q[0] - this.lat0) * 110540]; };
   // Nearest point on route; prefers segments near the previous progress so loops/out-and-back don't jump.
-  Course.prototype.snap = function (q, prev) {
+  // hint (optional): expected metres along (e.g. after the screen was locked) — breaks ties on shared out-and-back paths.
+  Course.prototype.snap = function (q, prev, hint) {
     const P = this.toM(q);
     // score = distance + penalty for going backwards, so on shared out-and-back paths the forward leg wins ties
     const scan = (lo, hi) => { let b = null;
@@ -35,6 +36,8 @@
     let best = null;
     if (prev != null) { best = scan(prev - 80, prev + 350); if (best && best.d > 60) best = null; }
     else { best = scan(-1, this.len * 0.3); if (best && best.d > 60) best = null; } // start and finish share the stadium: begin on the outbound leg
+    if (!best && hint != null && prev != null) { // after a gap: look around the estimate first (forward of prev only)
+      const h = Math.max(prev, Math.min(this.len, hint)); best = scan(Math.max(prev - 80, h - 600), h + 600); if (best && best.d > 60) best = null; }
     if (!best) { best = scan(-1, Infinity); if (prev != null && best.along < prev - 150 && best.along < this.len * 0.15 && prev > this.len * 0.6) best.along = Math.max(best.along, prev); }
     return best;
   };
@@ -52,11 +55,13 @@
     return { x: P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, y: P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t, i };
   };
 
-  // opts: { act: 'walk'|'run', live: bool }. Live view pans vertically to follow the avatar; big view shows the whole map.
+  // opts: { act: 'walk'|'run', live: bool, bib: string }. Live view pans vertically to follow the avatar; big view shows the whole map.
+  const BIB_OK = /^[0-9A-Za-z-]{1,12}$/;
+  const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
   function CourseMap(el, course, opts) { this.el = el; this.course = course; this.opts = opts || {}; this.big = false; this.render(); }
   CourseMap.prototype.render = function () {
     const C = this.course, el = this.el, im = C.c.img; while (el.firstChild) el.removeChild(el.firstChild);
-    this.W = im.w; this.H = im.h;
+    this.W = im.w; this.H = im.h; this.shown = null; this.target = null; this.anim = 0;
     const s = svg("svg", { viewBox: `0 0 ${im.w} ${im.h}`, preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": `${C.c.name} 공식 코스 지도` }, el);
     this.svg = s;
     svg("image", { href: im.src, x: 0, y: 0, width: im.w, height: im.h, class: "mImg" }, s);
@@ -69,26 +74,66 @@
     this.ring = svg("circle", { r: 30, class: "mRing", "stroke-width": 8 }, this.avatar);
     svg("circle", { r: 25, fill: "#fff" }, this.avatar);
     this.icon = svg("image", { href: this.opts.act === "run" ? "icons/avatar-run.svg" : "icons/avatar-walk.svg", x: -22, y: -22, width: 44, height: 44 }, this.avatar);
+    this.bibG = null; this.setBib(this.opts.bib);
     this.view();
   };
+  // Race bib pinned under the avatar (white tag, dark bold number, 4 safety pins). Text via textContent only.
+  CourseMap.prototype.setBib = function (bib) {
+    const b = String(bib == null ? "" : bib); this.bib = BIB_OK.test(b) ? b : "";
+    if (this.bibG) { this.bibG.remove(); this.bibG = null; }
+    this.avatar.classList.toggle("hasBib", !!this.bib);
+    if (!this.bib) return;
+    const n = this.bib.length, F0 = 46, CW = 0.62, MAXT = 230;          // image px (900 px wide map ≈ phone width)
+    const F = n * CW * F0 > MAXT ? MAXT / (n * CW) : F0, tw = n * CW * F;
+    const w = Math.max(104, tw + 30), h = Math.max(58, F + 24);
+    this.bibW = w;
+    const g = svg("g", { class: "mBib", "aria-hidden": "true" }); this.avatar.insertBefore(g, this.avatar.firstChild); // behind the avatar disc
+    svg("line", { x1: 0, y1: 20, x2: 0, y2: 38, class: "mBibStrap" }, g);
+    svg("rect", { x: -w / 2, y: 34, width: w, height: h, rx: 9, class: "mBibCard" }, g);
+    svg("rect", { x: -w / 2 + 5, y: 39, width: w - 10, height: 7, rx: 3, class: "mBibBand" }, g);
+    for (const [px, py] of [[-w / 2 + 10, 41], [w / 2 - 10, 41], [-w / 2 + 10, 34 + h - 8], [w / 2 - 10, 34 + h - 8]]) svg("circle", { cx: px, cy: py, r: 3.2, class: "mBibPin" }, g);
+    const t = svg("text", { x: 0, y: 34 + 12 + (h - 12) / 2, "font-size": F.toFixed(1), class: "mBibNum", "text-anchor": "middle", "dominant-baseline": "central" }, g);
+    if (n * CW * F0 > MAXT) { t.setAttribute("textLength", tw.toFixed(1)); t.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
+    t.textContent = this.bib; // never innerHTML
+    this.bibG = g; this.bibH = 34 + h;
+    if (this.shown != null) this.draw(this.shown);
+  };
   CourseMap.prototype.setBig = function (on) { this.big = !!on; this.view(); };
-  // live (small) view: full width of the map, a window that follows the avatar
+  // live (small) view: full width of the map, a window that follows the avatar (and its bib)
   CourseMap.prototype.view = function () {
     if (!this.opts.live || this.big) { this.svg.setAttribute("viewBox", `0 0 ${this.W} ${this.H}`); this.svg.setAttribute("preserveAspectRatio", "xMidYMid meet"); return; }
     const r = this.el.getBoundingClientRect(), asp = r.width > 0 && r.height > 0 ? r.height / r.width : 0.58;
-    const w = this.W, h = Math.min(this.H, w * asp), cy = this.avatarXY ? this.avatarXY[1] : this.course.px[0][1];
+    const w = this.W, h = Math.min(this.H, w * asp), cy = (this.avatarXY ? this.avatarXY[1] : this.course.px[0][1]) + (this.bibG ? 30 : 0);
     const y = Math.max(0, Math.min(this.H - h, cy - h / 2));
     this.svg.setAttribute("viewBox", `0 ${y.toFixed(0)} ${w} ${h.toFixed(0)}`); this.svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
   };
-  // along: metres along the GPS route (null = no position yet)
-  CourseMap.prototype.setProgress = function (along, color) {
-    const C = this.course;
-    if (along == null) { this.avatar.setAttribute("visibility", "hidden"); this.done.setAttribute("points", ""); this.doneHi.setAttribute("points", ""); this.avatarXY = null; this.view(); return; }
-    const s = C.toPx(along), p = C.pxAt(s);
+  // draw the avatar at pixel distance s along the drawn route (the trail follows the same line, so out-and-back is exact)
+  CourseMap.prototype.draw = function (s) {
+    const C = this.course, p = C.pxAt(s);
     const pts = C.px.slice(0, p.i).concat([[p.x, p.y]]).map((q) => `${(+q[0]).toFixed(1)},${(+q[1]).toFixed(1)}`).join(" ");
     this.done.setAttribute("points", pts); this.doneHi.setAttribute("points", pts);
-    this.avatar.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`); this.avatar.setAttribute("visibility", "visible");
-    this.ring.setAttribute("stroke", color || "#475569"); this.avatarXY = [p.x, p.y]; this.pxAlong = s; this.view();
+    this.avatar.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
+    if (this.bibG) { // keep the whole bib inside the map near the edges
+      const half = this.bibW / 2 + 4, dx = Math.max(half - p.x, Math.min(this.W - half - p.x, 0));
+      const dy = p.y + this.bibH + 6 > this.H ? -(this.bibH + 40) : 0; // bottom edge: hang the bib above instead
+      this.bibG.setAttribute("transform", `translate(${dx.toFixed(1)},${dy})`);
+    }
+    this.shown = s; this.avatarXY = [p.x, p.y]; this.pxAlong = s; this.view();
+  };
+  // along: metres along the GPS route (null = no position yet). opts.estimate = position estimated (e.g. after the screen was locked)
+  CourseMap.prototype.setProgress = function (along, color, opts) {
+    const C = this.course;
+    if (along == null) { cancelAnimationFrame(this.anim); this.anim = 0; this.shown = this.target = null; this.avatar.setAttribute("visibility", "hidden"); this.done.setAttribute("points", ""); this.doneHi.setAttribute("points", ""); this.avatarXY = null; this.view(); return; }
+    this.ring.setAttribute("stroke", color || "#475569"); this.avatar.setAttribute("visibility", "visible");
+    this.avatar.classList.toggle("est", !!(opts && opts.estimate));
+    const s = C.toPx(along); this.targetPx = s;
+    if (this.target != null && Math.abs(s - this.target) < 0.5) return; // same target: keep animating / stay
+    this.target = s;
+    if (this.shown == null || reduced() || document.visibilityState === "hidden" || Math.abs(s - this.shown) > C.plen * 0.5) { cancelAnimationFrame(this.anim); this.anim = 0; this.draw(s); return; }
+    const from = this.shown, d = s - from, dur = Math.max(400, Math.min(1500, Math.abs(d) * 6)), t0 = performance.now();
+    cancelAnimationFrame(this.anim);
+    const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) * (1 - k); this.draw(from + d * e); this.anim = k < 1 ? requestAnimationFrame(step) : 0; };
+    this.anim = requestAnimationFrame(step);
   };
   g.OncoMap = { Course, CourseMap, hav };
 })(window);
