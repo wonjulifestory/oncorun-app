@@ -43,12 +43,17 @@
   function renderSetup() {
     setChecked("[data-mode]", "mode", prefs.mode); setChecked("[data-course]", "course", prefs.course);
     $("watchPanel").hidden = prefs.mode !== "watch";
-    $("weight").value = prefs.weight ?? ""; $("age").value = prefs.age ?? ""; if (document.activeElement !== $("bib")) $("bib").value = prefs.bib || ""; $("useGps").checked = !!prefs.gps;
+    if (document.activeElement !== $("bib")) $("bib").value = prefs.bib || ""; $("useGps").checked = !!prefs.gps;
     const bt = !!(navigator.bluetooth && window.isSecureContext);
     $("btBox").hidden = !bt; $("btUnsupported").hidden = bt;
+    renderHrRange(); renderTarget();
+  }
+  // age/weight fields are filled from prefs ONCE (at start). Re-rendering never writes them back,
+  // so a half-typed value (e.g. '5' on the way to '55') is never wiped.
+  function fillNumFields() { $("age").value = prefs.age ?? ""; $("weight").value = prefs.weight ?? ""; }
+  function renderHrRange() {
     const mx = hrMax();
     $("hrRange").textContent = mx ? `최대 심박수 약 ${mx} · 중강도 ${Math.round(mx * 0.64)}~${Math.round(mx * 0.76)} bpm · 고강도 ${Math.round(mx * 0.77)} bpm 이상` : "나이를 넣으면 심박 구간을 알려 드려요.";
-    renderTarget();
   }
   // ---------- course map (official course image + traced route, same-origin, offline) ----------
   const MAPS = {}; const geo = (key) => (MAPS[key] ||= new OncoMap.Course(window.ONCORUN_COURSES[key]));
@@ -117,8 +122,21 @@
   }
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { prefs.mode = b.dataset.mode; savePrefs(); renderSetup(); }));
   document.querySelectorAll("[data-course]").forEach((b) => b.addEventListener("click", () => { prefs.course = b.dataset.course; savePrefs(); renderSetup(); }));
-  $("weight").addEventListener("input", (e) => { prefs.weight = num(e.target.value, 25, 200); savePrefs(); });
-  $("age").addEventListener("input", (e) => { prefs.age = num(e.target.value, 10, 100); savePrefs(); renderSetup(); });
+  // numeric fields: free typing (type=text + numeric keypad). Only digits (and one '.' for weight) are kept;
+  // the range is checked when the value is used / on change, never by rewriting the field mid-typing.
+  function cleanNum(el, maxLen, dec) {
+    let v = el.value.normalize("NFKC").replace(/,/g, ".");
+    v = dec ? v.replace(/[^0-9.]/g, "").replace(/\.(?=.*\.)/g, "").replace(/^(\d*\.\d).*$/, "$1") : v.replace(/\D/g, "");
+    v = v.slice(0, maxLen); if (v !== el.value) el.value = v; return v;
+  }
+  function numField(id, errId, lo, hi, dec, onVal) {
+    const el = $(id), err = $(errId);
+    const mark = (bad) => { err.hidden = !bad; el.setAttribute("aria-invalid", bad ? "true" : "false"); };
+    el.addEventListener("input", () => { const v = cleanNum(el, dec ? 5 : 3, dec); const x = num(v, lo, hi); onVal(x); if (x != null || v === "") mark(false); });
+    el.addEventListener("change", () => { const v = cleanNum(el, dec ? 5 : 3, dec); mark(v !== "" && num(v, lo, hi) == null); });
+  }
+  numField("weight", "weightErr", 25, 200, true, (x) => { prefs.weight = x; savePrefs(); });
+  numField("age", "ageErr", 10, 100, false, (x) => { prefs.age = x; savePrefs(); renderHrRange(); renderTarget(); });
   $("useGps").addEventListener("change", (e) => { prefs.gps = e.target.checked; savePrefs(); });
   $("bib").addEventListener("input", (e) => {
     const v = cleanBib(e.target.value), okv = !v || BIB_RE.test(v);
@@ -150,6 +168,7 @@
   }
   $("btConnect").addEventListener("click", connectBt);
   $("hrSave").addEventListener("click", () => { const inp = $("hrManual"); if (setHr(inp.value, "manual")) inp.value = ""; else alert("심박수는 30~230 사이 숫자로 넣어 주세요."); });
+  $("hrManual").addEventListener("input", (e) => cleanNum(e.target, 3, false));
   $("hrManual").addEventListener("keydown", (e) => { if (e.key === "Enter") $("hrSave").click(); });
   function renderHr() {
     $("hrCard").hidden = prefs.mode !== "watch"; if (prefs.mode !== "watch") return;
@@ -478,7 +497,7 @@
   if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
   // ---------- boot (resume an active session after reload) ----------
-  renderSetup(); renderHistory();
+  fillNumFields(); renderSetup(); renderHistory();
   const act = load(K.active, null);
   if (act && act.running && act.course) { const { hrSum, hrN, hrSamples, gpsDist, ...rest } = act; Object.assign(S, rest); hr.sum = Number(hrSum) || 0; hr.n = Number(hrN) || 0; G.dist = gpsDist || 0; if (!S.paused) { /* time kept running while closed */ } start(true); }
   window.__oncorun = { S, G, hr, elapsed, M, PLAT, backAction }; // test hook (read-only use)

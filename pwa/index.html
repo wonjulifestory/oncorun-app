@@ -69,7 +69,8 @@
     <p id="btUnsupported" class="note" hidden>이 브라우저는 블루투스 연결을 지원하지 않아요. <b>아이폰(사파리·크롬 모두)</b>에서는 웹 블루투스가 안 돼요. 아래처럼 <b>워치 화면의 심박수를 보고 직접 입력</b>해 주세요.</p>
     <p class="note">⌚ <b>애플워치</b>는 심박수를 웹 앱에 보낼 수 없어요. 워치 화면에 보이는 심박수를 뛰면서 <b>직접 입력</b>해 주세요.</p>
     <label class="field">나이 <span class="small">(최대 심박수 = 220 − 나이)</span>
-      <input id="age" type="number" inputmode="numeric" min="10" max="100" placeholder="예: 55"></label>
+      <input id="age" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" placeholder="예: 55" aria-describedby="ageErr"></label>
+    <p id="ageErr" class="small err" role="alert" hidden>나이는 10~100 사이 숫자로 넣어 주세요.</p>
     <p id="hrRange" class="small strong"></p>
   </div>
 
@@ -90,7 +91,8 @@
 
   <details class="card">
     <summary>몸무게 입력 (선택 · 소모 칼로리 추정용)</summary>
-    <label class="field">몸무게(kg)<input id="weight" type="number" inputmode="decimal" min="25" max="200" placeholder="예: 60"></label>
+    <label class="field">몸무게(kg)<input id="weight" type="text" inputmode="decimal" maxlength="5" autocomplete="off" enterkeyhint="done" placeholder="예: 60" aria-describedby="weightErr"></label>
+    <p id="weightErr" class="small err" role="alert" hidden>몸무게는 25~200kg 사이로 넣어 주세요.</p>
   </details>
 
   <label class="field bibField" for="bib">등록번호(배번) <span class="small">(선택 · 이 휴대폰에만 저장)</span>
@@ -136,7 +138,7 @@
       <div class="hrZone" id="hrZone">–</div>
     </div>
     <div class="hrInput">
-      <input id="hrManual" type="number" inputmode="numeric" min="30" max="230" placeholder="워치 심박수">
+      <input id="hrManual" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" placeholder="워치 심박수" aria-label="심박수 직접 입력 (bpm)">
       <button id="hrSave" class="btn secondary">입력</button>
     </div>
     <p class="small" id="hrSrc">워치 화면의 심박수를 보고 입력하세요.</p>

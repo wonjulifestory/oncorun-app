@@ -333,6 +333,44 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   ok("KakaoTalk in-app: 'Safari에서 열어 주세요' + 'Safari로 열기' button, iOS guide hidden", await p5.isVisible("#inAppBar") && /Safari에서/.test(await p5.textContent("#inAppTitle")) && await p5.isVisible("#openExternal") && !(await p5.isVisible("#iosGuide")));
   await p5.screenshot({ path: SHOT + "24-iphone-kakaotalk-inapp.png" });
 
+  // ---- number fields (나이·몸무게·심박수): typed one digit at a time, real keypresses — Android Chrome + iPhone WebKit
+  { const { webkit } = require("/tmp/pw/node_modules/playwright-core");
+    const engines = [["Android Chrome", b, { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 }]];
+    let wk = null; try { wk = await webkit.launch(); engines.push(["iPhone WebKit", wk, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, userAgent: UA_IOS }]); } catch (e) { ok("WebKit available for the iPhone number-field test", false, String(e).slice(0, 120)); }
+    for (const [eng, br, o] of engines) {
+      const cx = await br.newContext({ ...o, isMobile: true, hasTouch: true, locale: "ko-KR",
+        geolocation: { latitude: COURSES.walk.path[0][0], longitude: COURSES.walk.path[0][1], accuracy: 8 }, permissions: ["geolocation"] });
+      const q = await cx.newPage(); watch(q);
+      // Playwright's WebKit screenshot injects a <style> (caret hiding) that our strict CSP refuses — a test-tool artifact, not an app error
+      if (eng === "iPhone WebKit") q.on("console", (m) => { const t = m.text(); if (m.type() === "error" && /^Refused to apply a stylesheet/.test(t)) { const i = errs.lastIndexOf(t); if (i >= 0) errs.splice(i, 1); } });
+      await q.goto(BASE); await q.waitForLoadState("networkidle");
+      const typeIn = async (sel, txt) => { await q.click(sel); await q.press(sel, "End"); await q.keyboard.type(txt, { delay: 60 }); };
+      const pref = () => q.evaluate(() => JSON.parse(localStorage.getItem("oncorun.prefs.v1") || "{}"));
+      await q.click('[data-mode="watch"]');
+      const at = await q.evaluate(() => ["age", "weight"].map((id) => { const e = document.getElementById(id); return [e.type, e.inputMode, e.getAttribute("pattern"), parseFloat(getComputedStyle(e).fontSize)]; }));
+      ok(`[${eng}] age/weight are text fields with a number keypad (no type=number quirks), font ≥16px (no iOS zoom)`, at[0][0] === "text" && at[0][1] === "numeric" && at[0][2] === "[0-9]*" && at[1][0] === "text" && at[1][1] === "decimal" && at.every((a) => a[3] >= 16), JSON.stringify(at));
+      await typeIn("#age", "5"); const a1 = await q.inputValue("#age");
+      await typeIn("#age", "5"); const a2 = await q.inputValue("#age");
+      ok(`[${eng}] 나이 typed digit by digit: '5' stays, then '55' → saved, 심박 구간 shown`, a1 === "5" && a2 === "55" && (await pref()).age === 55 && /최대 심박수 약 165/.test(await q.textContent("#hrRange")), JSON.stringify([a1, a2]));
+      if (eng === "iPhone WebKit") { await q.evaluate(() => age.scrollIntoView({ block: "center" })); await q.screenshot({ path: SHOT + "42-age-fixed.png" }); }
+      await q.fill("#age", ""); await typeIn("#age", "4a５"); ok(`[${eng}] 나이: letters dropped, full-width digits accepted → '45'`, (await q.inputValue("#age")) === "45" && (await pref()).age === 45);
+      await q.fill("#age", ""); await typeIn("#age", "7"); await q.click('[data-course="run"]');
+      const half = { v: await q.inputValue("#age"), err: await q.isVisible("#ageErr"), saved: (await pref()).age };
+      ok(`[${eng}] half-typed '7' survives a tap elsewhere; out-of-range message only after leaving the field; not used`, half.v === "7" && half.err && half.saved == null, JSON.stringify(half));
+      await typeIn("#age", "0"); ok(`[${eng}] finish typing → '70', message gone, saved`, (await q.inputValue("#age")) === "70" && !(await q.isVisible("#ageErr")) && (await pref()).age === 70);
+      await q.click("details.card summary"); await typeIn("#weight", "6"); await q.click('[data-course="walk"]'); const w1 = await q.inputValue("#weight");
+      await typeIn("#weight", "2,5"); const w2 = await q.inputValue("#weight");
+      ok(`[${eng}] 몸무게: '6' survives a course tap, then '62,5' → 62.5 saved`, w1 === "6" && w2 === "62.5" && (await pref()).weight === 62.5, JSON.stringify([w1, w2]));
+      await q.reload(); await q.waitForLoadState("networkidle");
+      ok(`[${eng}] 나이·몸무게 kept on this phone after reload`, (await q.inputValue("#age")) === "70" && (await q.inputValue("#weight")) === "62.5");
+      await q.click("#startBtn"); await q.waitForTimeout(800);
+      const hm = await q.evaluate(() => { const e = document.getElementById("hrManual"); return [e.type, e.inputMode, e.getAttribute("pattern")]; });
+      await typeIn("#hrManual", "1"); await typeIn("#hrManual", "3"); await typeIn("#hrManual", "5"); const hv = await q.inputValue("#hrManual"); await q.click("#hrSave");
+      ok(`[${eng}] 심박수 직접 입력 typed digit by digit '135' → saved as 135 bpm`, hm.join() === "text,numeric,[0-9]*" && hv === "135" && await q.evaluate(() => __oncorun.hr.bpm === 135), JSON.stringify([hm, hv]));
+      await cx.close();
+    }
+    if (wk) await wk.close(); }
+
   ok("no console/page errors", errs.length === 0, errs.join(" | "));
   ok("no external network requests", external.length === 0, external.join(", "));
   await b.close();
