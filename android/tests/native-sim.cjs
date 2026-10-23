@@ -65,11 +65,36 @@ const dialogs = []; const res = []; const ok = (n, c, x = "") => (res.push(!!c),
   { const st = await p.evaluate(() => window.__tracker.status); ok("android: notification status follows 일시정지/계속 (setStatus)", st.some((x) => x.paused === true) && st[st.length - 1].paused === false && st[st.length - 1].elapsedMs > 30000, JSON.stringify(st.slice(-2))); }
   await p.screenshot({ path: path.join(OUT, "02-live-native-gps-hr.png") });
   await p.screenshot({ path: path.join(OUT, "02b-live-full.png"), fullPage: true });
+  // ---- Android back button while measuring: opens the sheet, never ends the session
+  const nH = () => p.evaluate(() => (JSON.parse(localStorage.getItem("oncorun.history.v1") || "[]")).length);
+  ok("android: backButton listener registered via @capacitor/app", await p.evaluate(() => window.__mockBack()));
+  await p.waitForTimeout(300);
+  { const st = await p.evaluate(() => ({ sheet: !backSheet.hidden, live: !live.hidden, run: __oncorun.S.running, tr: !!window.__tracker.timer }));
+    const lg = await L(); ok("android: back while measuring → '측정 중' sheet, session + TrackerService keep running, app not minimized/closed", st.sheet && st.live && st.run && st.tr && !lg.includes("App.minimizeApp") && !lg.includes("App.exitApp"), JSON.stringify(st)); }
+  await p.screenshot({ path: path.join(OUT, "04-back-sheet-native.png") });
+  await p.evaluate(() => window.__mockBack()); await p.waitForTimeout(300);
+  ok("android: back again → sheet closes (계속하기), still measuring", await p.evaluate(() => backSheet.hidden && __oncorun.S.running && !!window.__tracker.timer));
   await p.click("#finishBtn"); await p.waitForTimeout(800);
   const log3 = await L();
   ok("android: tracker (foreground service) stopped on finish", log3.includes("OncorunTracker.stop") && !(await p.evaluate(() => window.__tracker.timer))); ok("android: KeepAwake.allowSleep on finish", log3.includes("KeepAwake.allowSleep"));
   ok("android: summary shown", await p.isVisible("#summary"));
   await p.screenshot({ path: path.join(OUT, "03-summary.png") });
+  await p.evaluate(() => window.__mockBack()); await p.waitForTimeout(300);
+  ok("android: back on the result screen → home (app stays open)", await p.isVisible("#setup") && !(await p.isVisible("#summary")) && !(await L()).includes("App.minimizeApp"));
+  await p.evaluate(() => window.__mockBack()); await p.waitForTimeout(300);
+  ok("android: back on home → App.minimizeApp (normal Android behaviour)", (await L()).includes("App.minimizeApp"));
+  // new session → back → '기록 없이 홈으로': TrackerService stopped, nothing saved, distance reset
+  const h1 = await nH(), stops0 = (await L()).filter((x) => x === "OncorunTracker.stop").length;
+  await p.click("#startBtn"); await p.waitForTimeout(6000);
+  ok("android: new session restarted the tracker", await p.evaluate(() => !!window.__tracker.timer));
+  await p.evaluate(() => window.__mockBack()); await p.waitForTimeout(300); await p.click("#backDiscard"); await p.waitForTimeout(800);
+  { const lg = await L(), st = await p.evaluate(() => ({ home: !setup.hidden, run: __oncorun.S.running, timer: window.__tracker.timer, dist: __oncorun.G.dist, gid: __oncorun.G.id }));
+    ok("android: 기록 없이 홈으로 → TrackerService stopped, KeepAwake released, no record, distance reset", st.home && !st.run && !st.timer && st.gid === null && st.dist === 0 && lg.filter((x) => x === "OncorunTracker.stop").length > stops0 && lg.lastIndexOf("KeepAwake.allowSleep") > lg.lastIndexOf("OncorunTracker.start") && (await nH()) === h1, JSON.stringify(st)); }
+  // 기록 저장하고 홈으로 (≥1 min) → saved, tracker stopped
+  await p.click("#startBtn"); await p.waitForTimeout(800);
+  await p.evaluate(() => { __oncorun.S.accMs += 25 * 60000; }); // pretend 25 min have passed (3.2 km → valid record)
+  await p.evaluate(() => window.__mockBack()); await p.waitForTimeout(300); await p.click("#backSave"); await p.waitForTimeout(800);
+  ok("android: 기록 저장하고 홈으로 → record saved, TrackerService stopped, home", await p.isVisible("#setup") && (await nH()) === h1 + 1 && await p.evaluate(() => !window.__tracker.timer && !__oncorun.S.running));
   ok("android: no page errors", errs.length === 0, errs.join(" | ")); ok("android: no external requests", ext.length === 0, ext.join(" "));
   ok("android: service worker not registered in app", await p.evaluate(async () => !(await navigator.serviceWorker.getRegistrations()).length));
   await b.close(); srv.close();

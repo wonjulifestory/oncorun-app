@@ -27,7 +27,7 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p.goto(BASE); await p.waitForLoadState("networkidle");
   ok("service worker registered & active", await p.evaluate(async () => !!(await navigator.serviceWorker.ready).active));
   const man = await p.evaluate(async () => (await fetch(document.querySelector("link[rel=manifest]").href)).json());
-  ok("manifest loads", man.name === "온코런 운동강도" && man.short_name === "온코런" && man.theme_color === "#0d9488");
+  ok("manifest loads", man.name === "온코런 2026" && man.short_name === "온코런 2026" && man.theme_color === "#0d9488");
   const csp = await p.$eval('meta[http-equiv="Content-Security-Policy"]', (m) => m.content);
   ok("CSP meta present, no unsafe-*", /default-src 'self'/.test(csp) && !/unsafe/.test(csp));
   ok("only two courses (custom removed)", (await p.$$("[data-course]")).length === 2 && !(await p.$("#customBox")));
@@ -182,6 +182,68 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   const act = await p2b.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /active/.test(k)))));
   ok("HR stored as running average only (sum/n, no sample list)", act.hrN === 3 && act.hrSum === 390 && !("hrSamples" in act) && !/\[1[234]0/.test(JSON.stringify(act)), JSON.stringify({ hrSum: act.hrSum, hrN: act.hrN }));
   await c2b.close();
+
+  // ---- ← 이전 버튼 / 측정 중 확인 시트 / 브라우저 뒤로 가기 (bib 1234, phone size)
+  { const c8 = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR",
+      geolocation: { latitude: COURSES.walk.path[0][0], longitude: COURSES.walk.path[0][1], accuracy: 8 }, permissions: ["geolocation"] });
+    await c8.addInitScript(() => { window.__w = { n: 0, live: new Set() }; const g = navigator.geolocation, wp = g.watchPosition.bind(g), cw = g.clearWatch.bind(g);
+      g.watchPosition = (...a) => { const id = wp(...a); window.__w.n++; window.__w.live.add(id); return id; }; g.clearWatch = (id) => { window.__w.live.delete(id); cw(id); };
+      window.__wake = 0; window.__wakeRel = 0; const wl = { request: async () => { window.__wake++; const s = { released: false, type: "screen", addEventListener() {}, release: async () => { if (!s.released) { s.released = true; window.__wakeRel++; } } }; return s; } }; Object.defineProperty(navigator, "wakeLock", { value: wl, configurable: true }); });
+    const p8 = await c8.newPage(); watch(p8); const dlg = []; p8.on("dialog", (d) => dlg.push(d.message()));
+    await p8.clock.install({ time: new Date("2026-11-07T10:25:00+09:00") }); await p8.goto(BASE); await p8.waitForLoadState("networkidle");
+    await p8.fill("#bib", "1234"); await p8.click('[data-course="walk"]');
+    const hdr = await p8.evaluate(() => ({ title: document.title, h1: document.querySelector(".top h1").textContent, apple: document.querySelector('meta[name="apple-mobile-web-app-title"]').content }));
+    ok("new name '온코런 2026' in <title>, header and iOS home-screen title", hdr.title === "온코런 2026" && hdr.h1 === "온코런 2026" && hdr.apple === "온코런 2026", JSON.stringify(hdr));
+    await p8.screenshot({ path: SHOT + "35-new-name.png" });
+    let D8 = 0; const mv = async (secs, kmh = 6, st = 2) => { for (let t = 0; t < secs; t += st) { D8 += kmh / 3.6 * st; const [la, lo] = along("walk", D8); await c8.setGeolocation({ latitude: la, longitude: lo, accuracy: 8 }); await p8.clock.runFor(st * 1000); } };
+    const nHist = () => p8.evaluate(() => (JSON.parse(localStorage.getItem("oncorun.history.v1") || "[]")).length);
+    const h0 = await nHist(); const len0 = await p8.evaluate(() => history.length);
+    await p8.click("#startBtn"); await mv(90);
+    const bb = await p8.evaluate(() => { const r = backBtn.getBoundingClientRect(), l = live.getBoundingClientRect(); return { h: r.height, w: r.width, left: r.left - l.left, top: r.top - l.top, label: backBtn.getAttribute("aria-label"), txt: backBtn.textContent }; });
+    ok("'← 이전' button top-left of the measuring screen, ≥48px, accessible label", await p8.isVisible("#backBtn") && bb.h >= 48 && bb.w >= 48 && bb.left < 10 && bb.top < 10 && /이전/.test(bb.txt) && /홈/.test(bb.label), JSON.stringify(bb));
+    await p8.screenshot({ path: SHOT + "33-back-button.png" });
+    await p8.click("#backBtn"); await p8.clock.runFor(200);
+    const sh = await p8.evaluate(() => ({ open: !backSheet.hidden, live: !live.hidden, run: __oncorun.S.running, focus: document.activeElement && document.activeElement.id, text: backText.textContent, modal: backPanel.getAttribute("aria-modal"), btns: [...backPanel.querySelectorAll("button")].map((x) => x.textContent) }));
+    ok("measuring → ← 이전 opens the sheet (계속하기 focused), session keeps running", sh.open && sh.live && sh.run && sh.focus === "backContinue" && sh.modal === "true" && /01:3\d/.test(sh.text) && sh.btns.join("|") === "계속하기|기록 저장하고 홈으로|기록 없이 홈으로", JSON.stringify(sh));
+    const tapH = await p8.evaluate(() => [...backPanel.querySelectorAll("button")].map((x) => Math.round(x.getBoundingClientRect().height)));
+    ok("sheet buttons ≥48px; '기록 없이' styled as danger", tapH.every((h) => h >= 48) && await p8.evaluate(() => getComputedStyle(backDiscard).color === "rgb(185, 28, 28)"), JSON.stringify(tapH));
+    await p8.screenshot({ path: SHOT + "34-back-sheet.png" });
+    const t1 = await p8.evaluate(() => __oncorun.elapsed()); await p8.click("#backContinue"); await mv(10);
+    ok("계속하기 → sheet closes, same session continues (timer + GPS)", !(await p8.isVisible("#backSheet")) && await p8.isVisible("#live") && await p8.evaluate((t) => __oncorun.S.running && __oncorun.elapsed() > t + 9 && __oncorun.G.id != null, t1));
+    // browser / phone back gesture while measuring → sheet, page stays
+    const url0 = p8.url(); await p8.evaluate(() => history.back()); await p8.clock.runFor(300);
+    ok("browser back while measuring → sheet opens, stays on the measuring screen", await p8.isVisible("#backSheet") && await p8.isVisible("#live") && p8.url() === url0 && await p8.evaluate(() => __oncorun.S.running));
+    await p8.evaluate(() => history.back()); await p8.clock.runFor(300);
+    ok("second back → sheet closes (continue), still measuring", !(await p8.isVisible("#backSheet")) && await p8.isVisible("#live") && await p8.evaluate(() => __oncorun.S.running));
+    // 기록 저장하고 홈으로 (≥1 min) → history +1, home, GPS/wake off
+    await p8.clock.runFor(30 * 60000 - (await p8.evaluate(() => __oncorun.elapsed())) * 1000); // 3.2 km in 30 min = a real finish
+    await p8.click("#backBtn"); await p8.click("#backSave"); await p8.clock.runFor(500);
+    const sv8 = await p8.evaluate(() => ({ home: !setup.hidden, run: __oncorun.S.running, gid: __oncorun.G.id, watches: window.__w.live.size, toast: toast.hidden ? "" : toast.textContent, act: localStorage.getItem("oncorun.active.v1"), hist: JSON.parse(localStorage.getItem("oncorun.history.v1"))[0], hl: document.getElementById("histList").textContent }));
+    ok("기록 저장하고 홈으로 → home, 1 record saved (배번 1234), toast, GPS watch cleared", sv8.home && !sv8.run && sv8.gid === null && sv8.watches === 0 && (await nHist()) === h0 + 1 && sv8.hist.bib === "1234" && sv8.hist.seconds >= 1790 && sv8.hist.zone === "moderate" && /저장했어요/.test(sv8.toast) && sv8.act === null && /배번 1234/.test(sv8.hl), JSON.stringify({ ...sv8, hist: sv8.hist && sv8.hist.seconds }));
+    ok("after going home our history entry is gone (back from home leaves normally)", await p8.evaluate((l) => !(history.state && history.state.oncorun) && history.length >= l, len0));
+    // 기록 없이 홈으로 → nothing saved, GPS stopped, distance reset
+    await p8.click("#startBtn"); D8 = 0; await mv(80); const dBefore = await p8.evaluate(() => __oncorun.G.dist);
+    await p8.click("#saverBtn"); await p8.clock.runFor(200); const wk0 = await p8.evaluate(() => [window.__wake, window.__wakeRel]);
+    await p8.evaluate(() => history.back()); await p8.clock.runFor(300);
+    ok("back with 절전 화면 on → closes 절전 화면 first (wake lock released), session kept", !(await p8.isVisible("#saver")) && !(await p8.isVisible("#backSheet")) && await p8.evaluate(() => __oncorun.S.running && window.__wakeRel === window.__wake), JSON.stringify(wk0));
+    await p8.click("#backBtn"); await p8.click("#backDiscard"); await p8.clock.runFor(500);
+    const dc = await p8.evaluate(() => ({ home: !setup.hidden, run: __oncorun.S.running, gid: __oncorun.G.id, watches: window.__w.live.size, dist: __oncorun.G.dist, map: __oncorun.M.view, toast: toast.textContent, act: localStorage.getItem("oncorun.active.v1"), saver: document.body.classList.contains("saverOn") }));
+    ok("기록 없이 홈으로 → home, no record, GPS watch cleared, distance reset, no active session", dc.home && !dc.run && dc.gid === null && dc.watches === 0 && dc.dist === 0 && dc.map === null && dc.act === null && !dc.saver && (await nHist()) === h0 + 1 && /저장하지 않았어요/.test(dc.toast) && dBefore > 50, JSON.stringify({ ...dc, dBefore }));
+    await p8.click("#startBtn"); await p8.clock.runFor(1500);
+    ok("next session starts from 0 (no carry-over)", await p8.evaluate(() => __oncorun.G.dist === 0 && __oncorun.G.gaps === 0 && __oncorun.hr.n === 0 && __oncorun.elapsed() < 3 && (__oncorun.M.prev == null || __oncorun.M.prev < 200)));
+    // 기록 저장하고 홈으로 under 1 min → '기록이 너무 짧아요' rule, nothing saved
+    await p8.click("#backBtn"); await p8.click("#backSave"); await p8.clock.runFor(500);
+    ok("save-and-home under 1 min → '기록이 너무 짧아요' confirm, not saved, home", dlg.some((m) => /기록이 너무 짧아요/.test(m)) && await p8.isVisible("#setup") && (await nHist()) === h0 + 1 && /너무 짧아서/.test(await p8.textContent("#toast")));
+    // not measuring: result screen ← 홈 and browser back → home
+    await p8.click("#startBtn"); await p8.clock.runFor(70000); await p8.click("#finishBtn"); await p8.clock.runFor(500);
+    ok("result screen has '← 홈' (≥48px)", await p8.isVisible("#summary") && await p8.isVisible("#sumBack") && await p8.evaluate(() => sumBack.getBoundingClientRect().height >= 48));
+    await p8.click("#sumBack"); await p8.clock.runFor(300);
+    ok("not measuring: ← 홈 goes straight home (no sheet)", await p8.isVisible("#setup") && !(await p8.isVisible("#backSheet")) && !(await p8.isVisible("#summary")));
+    await p8.click("#startBtn"); await p8.clock.runFor(70000); await p8.click("#finishBtn"); await p8.clock.runFor(500);
+    await p8.evaluate(() => history.back()); await p8.clock.runFor(300);
+    ok("result screen + browser back → home", await p8.isVisible("#setup") && !(await p8.isVisible("#summary")) && !(await p8.isVisible("#backSheet")));
+    ok("Android back hook: backAction() on home returns false (app minimizes), on result/measuring handled", await p8.evaluate(() => __oncorun.backAction() === false));
+    await c8.close(); }
 
   // ---- Android (Chrome UA): Play Store placeholder instead of PWA install
   const c3 = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR", userAgent: UA_ANDROID });

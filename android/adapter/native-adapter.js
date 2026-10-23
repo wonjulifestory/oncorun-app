@@ -629,13 +629,65 @@
     }
   });
 
-  // node_modules/@capacitor-community/keep-awake/dist/esm/web.js
+  // node_modules/@capacitor/app/dist/esm/web.js
   var web_exports2 = {};
   __export(web_exports2, {
+    AppWeb: () => AppWeb
+  });
+  var AppWeb;
+  var init_web2 = __esm({
+    "node_modules/@capacitor/app/dist/esm/web.js"() {
+      init_dist();
+      AppWeb = class extends WebPlugin {
+        constructor() {
+          super();
+          this.handleVisibilityChange = () => {
+            const data = {
+              isActive: document.hidden !== true
+            };
+            this.notifyListeners("appStateChange", data);
+            if (document.hidden) {
+              this.notifyListeners("pause", null);
+            } else {
+              this.notifyListeners("resume", null);
+            }
+          };
+          document.addEventListener("visibilitychange", this.handleVisibilityChange, false);
+        }
+        exitApp() {
+          throw this.unimplemented("Not implemented on web.");
+        }
+        async getInfo() {
+          throw this.unimplemented("Not implemented on web.");
+        }
+        async getLaunchUrl() {
+          return { url: "" };
+        }
+        async getState() {
+          return { isActive: document.hidden !== true };
+        }
+        async minimizeApp() {
+          throw this.unimplemented("Not implemented on web.");
+        }
+        async toggleBackButtonHandler() {
+          throw this.unimplemented("Not implemented on web.");
+        }
+        async getAppLanguage() {
+          return {
+            value: navigator.language.split("-")[0].toLowerCase()
+          };
+        }
+      };
+    }
+  });
+
+  // node_modules/@capacitor-community/keep-awake/dist/esm/web.js
+  var web_exports3 = {};
+  __export(web_exports3, {
     KeepAwakeWeb: () => KeepAwakeWeb
   });
   var KeepAwakeWeb;
-  var init_web2 = __esm({
+  var init_web3 = __esm({
     "node_modules/@capacitor-community/keep-awake/dist/esm/web.js"() {
       init_dist();
       KeepAwakeWeb = class extends WebPlugin {
@@ -794,12 +846,12 @@
   });
 
   // node_modules/@capacitor-community/bluetooth-le/dist/esm/web.js
-  var web_exports3 = {};
-  __export(web_exports3, {
+  var web_exports4 = {};
+  __export(web_exports4, {
     BluetoothLeWeb: () => BluetoothLeWeb
   });
   var BluetoothLeWeb;
-  var init_web3 = __esm({
+  var init_web4 = __esm({
     "node_modules/@capacitor-community/bluetooth-le/dist/esm/web.js"() {
       init_dist();
       init_conversion();
@@ -1239,10 +1291,16 @@
   });
   f();
 
+  // node_modules/@capacitor/app/dist/esm/index.js
+  init_dist();
+  var App = registerPlugin("App", {
+    web: () => Promise.resolve().then(() => (init_web2(), web_exports2)).then((m) => new m.AppWeb())
+  });
+
   // node_modules/@capacitor-community/keep-awake/dist/esm/index.js
   init_dist();
   var KeepAwake = registerPlugin("KeepAwake", {
-    web: () => Promise.resolve().then(() => (init_web2(), web_exports2)).then((m) => new m.KeepAwakeWeb())
+    web: () => Promise.resolve().then(() => (init_web3(), web_exports3)).then((m) => new m.KeepAwakeWeb())
   });
 
   // node_modules/@capacitor-community/bluetooth-le/dist/esm/definitions.js
@@ -1266,7 +1324,7 @@
   // node_modules/@capacitor-community/bluetooth-le/dist/esm/plugin.js
   init_dist();
   var BluetoothLe = registerPlugin("BluetoothLe", {
-    web: () => Promise.resolve().then(() => (init_web3(), web_exports3)).then((m) => new m.BluetoothLeWeb())
+    web: () => Promise.resolve().then(() => (init_web4(), web_exports4)).then((m) => new m.BluetoothLeWeb())
   });
 
   // node_modules/@capacitor-community/bluetooth-le/dist/esm/queue.js
@@ -1966,6 +2024,17 @@
       }
     };
     Object.defineProperty(navigator, "bluetooth", { value: bluetooth, configurable: true });
+    App.addListener("backButton", () => {
+      let handled = false;
+      try {
+        const f2 = window.OncorunNative.onBack;
+        handled = typeof f2 === "function" && !!f2();
+      } catch {
+      }
+      if (!handled) App.minimizeApp().catch(() => App.exitApp().catch(() => {
+      }));
+    }).catch(() => {
+    });
     try {
       if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.reject(new Error("disabled in native app"));
     } catch {

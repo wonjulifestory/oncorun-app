@@ -1,5 +1,5 @@
 // TEST ONLY (never shipped): simulates the Capacitor Android native bridge so the
-// adapter + app can be exercised in headless Chrome. Plugins: Geolocation, KeepAwake, BluetoothLe, OncorunTracker (lock-screen GPS).
+// adapter + app can be exercised in headless Chrome. Plugins: Geolocation, KeepAwake, BluetoothLe, OncorunTracker (lock-screen GPS), App (back button).
 // window.__mockLocked = true simulates a frozen/throttled WebView: the tracker keeps buffering fixes but live events are not delivered.
 (() => {
   const log = (window.__nativeLog = []);
@@ -10,11 +10,13 @@
   function along(path, d) { let acc = 0; for (let i = 1; i < path.length; i++) { const L = hav(path[i - 1], path[i]); if (acc + L >= d) { const t = (d - acc) / L; return [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * t, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t]; } acc += L; } return path[path.length - 1]; }
   const MPS = window.__mockSpeedMps || 6 / 3.6; // 6 km/h brisk walk
   window.__mockUnlock = () => { window.__mockLocked = false; const cb = listeners.get("T|sync"); cb && cb({}); }; // like TrackerPlugin.handleOnResume
+  window.__mockBack = () => { const cb = listeners.get("A|backButton"); if (!cb) return false; cb({ canGoBack: history.length > 1 }); return true; }; // hardware back
   window.Capacitor = {
     PluginHeaders: [
       H("Geolocation", ["watchPosition"], ["getCurrentPosition", "clearWatch", "checkPermissions", "requestPermissions"]),
       H("KeepAwake", [], ["keepAwake", "allowSleep", "isSupported", "isKeptAwake"]),
       H("OncorunTracker", ["addListener"], ["start", "stop", "getFixes", "setStatus", "notificationPermission", "requestNotificationPermission", "removeListener"]),
+      H("App", ["addListener"], ["exitApp", "minimizeApp", "getInfo", "getState", "removeListener", "removeAllListeners"]),
       H("BluetoothLe", ["addListener"], ["initialize", "isEnabled", "requestEnable", "requestDevice", "connect", "disconnect", "startNotifications", "stopNotifications", "removeListener"]),
     ],
     nativeCallback(plugin, method, opts, cb) {
@@ -27,6 +29,7 @@
       }
       if (plugin === "BluetoothLe" && method === "addListener") listeners.set(opts.eventName, cb);
       if (plugin === "OncorunTracker" && method === "addListener") listeners.set("T|" + opts.eventName, cb);
+      if (plugin === "App" && method === "addListener") listeners.set("A|" + opts.eventName, cb);
       return id;
     },
     nativePromise(plugin, method, opts) {

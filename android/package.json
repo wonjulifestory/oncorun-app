@@ -2,7 +2,7 @@
   "name": "oncorun-android",
   "version": "1.0.0",
   "private": true,
-  "description": "온코런 운동강도 — Android (Capacitor) wrapper of /workspace/oncorun-pace-pwa",
+  "description": "온코런 2026 — Android (Capacitor) wrapper of /workspace/oncorun-pace-pwa",
   "scripts": {
     "sync:web": "bash tools/sync_web.sh",
     "build:adapter": "esbuild adapter/native-adapter.src.js --bundle --format=iife --target=chrome89 --minify=false --outfile=adapter/native-adapter.js"
@@ -11,6 +11,7 @@
     "@capacitor-community/bluetooth-le": "8.3.0",
     "@capacitor-community/keep-awake": "8.0.1",
     "@capacitor/android": "8.5.3",
+    "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.5.3",
     "@capacitor/geolocation": "8.2.4"
   },

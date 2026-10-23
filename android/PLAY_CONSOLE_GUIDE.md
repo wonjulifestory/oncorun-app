@@ -1,14 +1,19 @@
-# 플레이 콘솔 등록 안내 (온코런 운동강도 · com.oncorun.pace)
+# 플레이 콘솔 등록 안내 (온코런 2026 · com.oncorun.pace)
 
 > 이 문서는 **입력할 내용을 미리 정리한 것**입니다. 업로드·제출은 운영진이 직접 합니다.
-> 빌드: `dist/oncorun-pace-v1.0.2-3-release.aab` (versionCode 3, versionName 1.0.2, 업로드 키 서명) · 고해상도 아이콘: `dist/play-icon-512.png`
+> 빌드: `dist/oncorun-pace-v1.0.3-4-release.aab` (versionCode 4, versionName 1.0.3, 업로드 키 서명) · 고해상도 아이콘: `dist/play-icon-512.png`
+
+## 스토어 등록정보 기본값
+- **앱 이름(제목)**: 온코런 2026 (홈 화면 아이콘 아래·알림창 이름도 같음: ‘온코런 2026 · 측정 중’)
+- 패키지 이름: com.oncorun.pace (변경 불가) · 아이콘: 흰 글자 ‘온코런’ + 연세 블루 #00215D
+- 참고: 나중에 만들 집에서 쓰는 앱 ‘온코런’은 **별도 패키지**로 따로 등록합니다(이 앱과 무관).
 
 ## 0. 앱이 쓰는 권한 (최종 매니페스트)
 | 권한 | 왜 필요한가 |
 |---|---|
 | ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION | ‘시작’ 후 측정하는 동안 지금 속도·이동 거리 계산 |
 | FOREGROUND_SERVICE / FOREGROUND_SERVICE_LOCATION | 화면이 잠겨도 GPS 측정이 계속되도록 하는 포그라운드 서비스(type=location) |
-| POST_NOTIFICATIONS (Android 13+) | 측정 중 ‘온코런 운동강도 · 측정 중’ 알림 표시 (거절해도 측정은 됨) |
+| POST_NOTIFICATIONS (Android 13+) | 측정 중 ‘온코런 2026 · 측정 중’ 알림 표시 (거절해도 측정은 됨) |
 | BLUETOOTH_SCAN(neverForLocation) / BLUETOOTH_CONNECT (+ Android 11 이하 BLUETOOTH, BLUETOOTH_ADMIN) | 심박계·워치 심박수 연결(선택) |
 | INTERNET / ACCESS_NETWORK_STATE | WebView가 앱 안의 페이지(https://localhost)를 열기 위해 필요. 외부 서버에는 접속하지 않음 |
 
@@ -18,7 +23,7 @@
 ## 1. 포그라운드 서비스 권한 신고 (앱 콘텐츠 → 포그라운드 서비스 권한)
 - **유형**: 위치(Location) → 하위 용도 **‘사용자가 시작한 위치 공유/추적’에 해당하는 운동 기록(피트니스·운동 추적)** 을 고릅니다. (콘솔 문구가 바뀌면 “Fitness / workout tracking initiated by the user”에 가장 가까운 항목)
 - **설명란 예시(한국어)**:
-  > 사용자가 ‘▶ 시작’ 버튼을 눌러 걷기·달리기 측정을 시작하면, 휴대폰을 주머니에 넣고 화면이 잠겨도 GPS로 속도와 이동 거리를 계속 계산하기 위해 위치 포그라운드 서비스를 사용합니다. 서비스가 실행되는 동안 ‘온코런 운동강도 · 측정 중’ 알림이 계속 표시되며, 사용자가 ‘🏁 완주’ 또는 ‘측정 취소’를 누르거나 앱을 종료하면 즉시 중지됩니다. 측정을 시작하지 않으면 서비스는 실행되지 않습니다. 위치 정보는 휴대폰 안에서만 처리되고 저장·전송되지 않습니다.
+  > 사용자가 ‘▶ 시작’ 버튼을 눌러 걷기·달리기 측정을 시작하면, 휴대폰을 주머니에 넣고 화면이 잠겨도 GPS로 속도와 이동 거리를 계속 계산하기 위해 위치 포그라운드 서비스를 사용합니다. 서비스가 실행되는 동안 ‘온코런 2026 · 측정 중’ 알림이 계속 표시되며, 사용자가 ‘🏁 완주’ 또는 ‘측정 취소’를 누르거나 앱을 종료하면 즉시 중지됩니다. 측정을 시작하지 않으면 서비스는 실행되지 않습니다. 위치 정보는 휴대폰 안에서만 처리되고 저장·전송되지 않습니다.
 - **영문(필요 시)**:
   > When the user taps “Start” to begin a walk/run workout, the app uses a location foreground service so speed and distance keep being measured while the phone is locked in a pocket. A persistent “OncoRun · 측정 중 (measuring)” notification is shown the whole time. The service stops immediately when the user taps Finish/Cancel or closes the app, and never runs otherwise. Location is processed on the device only; it is not stored or transmitted.
 - **사용자에게 미치는 영향 / 지연·중단 시**: 서비스를 쓸 수 없으면 화면이 잠긴 동안 속도 측정이 멈추고, 완주 시 전체 시간과 공식 거리로만 강도를 계산합니다.
@@ -57,7 +62,7 @@
 ## 6. 비공개 테스트 (개인 개발자 계정: 12명 × 14일 이후 프로덕션 신청 가능)
 1. 테스트 → 비공개 테스트 → 트랙 만들기(예: `closed-oncorun`) → 국가: 대한민국
 2. 테스터: Google 그룹 또는 이메일 목록으로 **12명 이상**(여유 있게 15–20명) 추가 → ‘옵트인 URL’ 공유
-3. 릴리스 만들기 → `oncorun-pace-v1.0.2-3-release.aab` 업로드 → 출시 노트(예: “제2회 온코런 테스트 버전”) → 검토 제출
+3. 릴리스 만들기 → `oncorun-pace-v1.0.3-4-release.aab` 업로드 → 출시 노트(예: “제2회 온코런 테스트 버전”) → 검토 제출
 4. 테스터는 옵트인 후 플레이스토어에서 설치하고 **14일 연속으로 설치 상태 유지**(가끔 실행 권장: 걷기 한 번 측정, 화면 잠금 테스트)
 5. 14일이 지나면 대시보드 → ‘프로덕션 액세스 신청’ → 테스트 설문(테스터 모집 방법, 받은 피드백, 수정 내용) 작성
 6. 일정 주의: 행사가 **2026-11-07**이므로 14일 테스트가 끝나기 전에는 프로덕션 공개가 어렵습니다. 행사 당일은 **비공개 테스트 트랙에 참가자를 추가**하거나 아이폰처럼 **PWA**를 안내하는 방안을 함께 준비하세요.

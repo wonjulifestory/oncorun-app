@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>온코런 운동강도</title>
+<title>온코런 2026</title>
 <meta name="description" content="제2회 온코런 참가자용: 걷기·달리기 속도로 가벼운·중강도·고강도 운동을 익혀 보세요.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
@@ -12,7 +12,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="온코런">
+<meta name="apple-mobile-web-app-title" content="온코런 2026">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
@@ -21,7 +21,7 @@
 <body>
 <header class="top">
   <img src="icons/icon-192.png" alt="" width="44" height="44">
-  <div><h1>온코런 운동강도</h1><p>제2회 온코런 · 2026.11.7(토) · 연세대 신촌캠퍼스</p></div>
+  <div><h1>온코런 2026</h1><p>제2회 온코런 · 2026.11.7(토) · 연세대 신촌캠퍼스</p></div>
 </header>
 
 <div id="installBar" class="installBar" hidden>
@@ -109,7 +109,7 @@
 
 <!-- ============ 2. 측정 화면 ============ -->
 <section id="live" class="screen" hidden>
-  <div class="liveTop"><span id="liveCourse"></span><span id="wakeBadge" class="badge" hidden>화면 켜짐 유지</span></div>
+  <div class="liveTop"><button id="backBtn" class="btn backBtn" type="button" aria-label="이전 화면(홈)으로 가기">← 이전</button><span id="liveCourse"></span><span id="wakeBadge" class="badge" hidden>화면 켜짐 유지</span></div>
   <div class="timer" id="timer" aria-live="off">00:00</div>
   <div id="gapNote" class="gapNote" role="status" hidden><span id="gapText"></span><span class="gapFinish">결승선에 도착했다면 아래 <b>‘🏁 완주’</b>를 눌러 주세요.</span><button id="gapClose" class="btn link" aria-label="알림 닫기">확인</button></div>
 
@@ -157,6 +157,7 @@
 
 <!-- ============ 3. 결과 화면 ============ -->
 <section id="summary" class="screen" hidden>
+  <div class="sumTop"><button id="sumBack" class="btn backBtn" type="button" aria-label="홈 화면으로 가기">← 홈</button></div>
   <h2 class="center" id="sumTitle">수고하셨어요! 🎉</h2>
   <div id="sumBib" class="sumBib" hidden><span>등록번호(배번)</span><b id="sumBibNum"></b></div>
   <p class="center small" id="sumDate"></p>
@@ -236,6 +237,19 @@
   <div class="svKm" id="svKm"></div>
   <div class="svWake" id="svWake"></div>
 </div>
+
+<!-- ← 이전 while measuring: never ends a session silently -->
+<div id="backSheet" class="sheetWrap" hidden>
+  <div class="sheetDim" id="backDim"></div>
+  <div class="sheet" id="backPanel" role="dialog" aria-modal="true" aria-labelledby="backH" aria-describedby="backText">
+    <h2 id="backH">아직 측정 중이에요</h2>
+    <p id="backText" class="small strong"></p>
+    <button id="backContinue" class="btn primary huge" type="button">계속하기</button>
+    <button id="backSave" class="btn secondary huge" type="button">기록 저장하고 홈으로</button>
+    <button id="backDiscard" class="btn danger huge" type="button">기록 없이 홈으로</button>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="config.js"></script>
 <script src="intensity.js"></script>

@@ -1,4 +1,4 @@
-// 온코런 운동강도 — native adapter (Capacitor ↔ Web API shim)
+// 온코런 2026 — native adapter (Capacitor ↔ Web API shim)
 // -----------------------------------------------------------------------------
 // Load this BEFORE app.js. It is a no-op in a normal browser/PWA.
 // Inside the Android app (window.Capacitor.isNativePlatform()), it replaces the
@@ -9,10 +9,13 @@
 //       — falls back to @capacitor/geolocation if the tracker is unavailable
 //   navigator.wakeLock.request("screen")                → @capacitor-community/keep-awake
 //   navigator.bluetooth.requestDevice(heart_rate 0x180D)→ @capacitor-community/bluetooth-le
+//   Android back button (@capacitor/app backButton)       → app.js backAction(): sheet while measuring, never ends a session;
+//       on the home screen the app is minimized like a normal Android app
 // It also disables the service worker and the "install as app" UI inside the app.
 // No network calls are made. Nothing is stored or sent anywhere.
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
+import { App } from "@capacitor/app";
 import { KeepAwake } from "@capacitor-community/keep-awake";
 import { BleClient, numberToUUID } from "@capacitor-community/bluetooth-le";
 
@@ -207,6 +210,15 @@ if (isNative) {
     },
   };
   Object.defineProperty(navigator, "bluetooth", { value: bluetooth, configurable: true });
+
+  // ---------- 3b. Hardware / gesture back button ----------
+  // A registered listener replaces Capacitor's default (WebView history / close). app.js sets OncorunNative.onBack:
+  // returns true when it handled back (closes sheet/map/절전 화면, opens the '측정 중' sheet, result → home).
+  App.addListener("backButton", () => {
+    let handled = false;
+    try { const f = window.OncorunNative.onBack; handled = typeof f === "function" && !!f(); } catch {}
+    if (!handled) App.minimizeApp().catch(() => App.exitApp().catch(() => {})); // home: like a normal app (session-free here)
+  }).catch(() => {});
 
   // ---------- 4. No service worker / no "install app" UI inside the app ----------
   try { if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.reject(new Error("disabled in native app")); } catch {}

@@ -91,7 +91,7 @@ public class TrackerService extends Service {
         PendingIntent pi = PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_oncorun)
-            .setContentTitle(paused ? "온코런 운동강도 · 일시정지" : "온코런 운동강도 · 측정 중")
+            .setContentTitle(paused ? "온코런 2026 · 일시정지" : "온코런 2026 · 측정 중")
             .setContentText(paused ? "‘계속’을 누르면 다시 재요" : "화면이 잠겨도 측정이 계속돼요 · 위치는 휴대폰 안에서만 써요")
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
