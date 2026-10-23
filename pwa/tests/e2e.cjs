@@ -27,7 +27,7 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p.goto(BASE); await p.waitForLoadState("networkidle");
   ok("service worker registered & active", await p.evaluate(async () => !!(await navigator.serviceWorker.ready).active));
   const man = await p.evaluate(async () => (await fetch(document.querySelector("link[rel=manifest]").href)).json());
-  ok("manifest loads", man.name === "온코런 2026" && man.short_name === "온코런 2026" && man.theme_color === "#0d9488");
+  ok("manifest loads", man.name === "온코런 2026" && man.short_name === "온코런 2026" && man.theme_color === "#00215D");
   const csp = await p.$eval('meta[http-equiv="Content-Security-Policy"]', (m) => m.content);
   ok("CSP meta present, no unsafe-*", /default-src 'self'/.test(csp) && !/unsafe/.test(csp));
   ok("only two courses (custom removed)", (await p.$$("[data-course]")).length === 2 && !(await p.$("#customBox")));

@@ -52,7 +52,7 @@ bash tools/build_android.sh   # debug APK + 서명된 release AAB/APK → dist/
 - PWA 코드를 바꾸면 `pwa/sw.js`의 `CACHE` 버전을 꼭 올리세요.
 
 ## 아이콘
-흰 글자 ‘온코런’(Gothic A1 Black) + 연세 블루 #00215D (PANTONE 281C) 배경. 앱 UI 테마 색은 teal(#0d9488) 그대로입니다.
+흰 글자 ‘온코런’(Gothic A1 Black) + 연세 블루 #00215D (PANTONE 281C) 배경. 앱 UI 테마도 연세 블루 계열(#00215D 헤더 · #0F4C9C 버튼/강조 · #E8EEF8 선택 배경 · #F3F6FB 바탕)입니다. 운동 강도 색(가볍게 파랑 · 중강도 초록 · 고강도 주황)은 의미 색이라 그대로입니다.
 글꼴 Gothic A1은 SIL Open Font License 1.1 글꼴로, 아이콘 생성용으로 `tools/fonts/`에 들어 있습니다.
 
 ## 저장소 갱신
