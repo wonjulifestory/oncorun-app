@@ -30,6 +30,7 @@
   const BIB_RE = /^[0-9A-Za-z-]{1,12}$/; const cleanBib = (v) => String(v || "").trim().replace(/\s+/g, "").toUpperCase().slice(0, 12);
   if (!BIB_RE.test(prefs.bib || "")) prefs.bib = "";
   if (!["walk","run"].includes(prefs.course)) prefs.course = "walk";
+  if (!["A", "B", "C"].includes(prefs.avatar)) prefs.avatar = OncoMap.AVATAR_THEME; // 아바타 색 (노랑/라임/코랄), this phone only
   const savePrefs = () => save(K.prefs, prefs);
   function course() {
     return COURSES[prefs.course];
@@ -41,7 +42,7 @@
   // ---------- setup UI ----------
   function setChecked(sel, attr, val) { document.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-checked", String(b.dataset[attr] === val))); }
   function renderSetup() {
-    setChecked("[data-mode]", "mode", prefs.mode); setChecked("[data-course]", "course", prefs.course);
+    setChecked("[data-mode]", "mode", prefs.mode); setChecked("[data-course]", "course", prefs.course); setChecked("[data-avatar]", "avatar", prefs.avatar);
     $("watchPanel").hidden = prefs.mode !== "watch";
     if (document.activeElement !== $("bib")) $("bib").value = prefs.bib || ""; $("useGps").checked = !!prefs.gps;
     renderHrRange(); renderTarget();
@@ -64,7 +65,7 @@
   function demoFrame(now) {
     DEMO.raf = 0; if (!previewMap || S.running || RM.matches || !DEMO.vis || $("setup").hidden || document.visibilityState === "hidden") return;
     const t = Math.max(0, now - DEMO.t0) % (DEMO.LAP + DEMO.HOLD), k = Math.min(1, t / DEMO.LAP), e = 0.8 * k + 0.2 * k * k * (3 - 2 * k);
-    previewMap.draw(previewMap.course.plen * e); DEMO.raf = requestAnimationFrame(demoFrame);
+    previewMap.draw(previewMap.course.plen * e); previewMap.setKm(previewCourse().km * 1000 * e); DEMO.raf = requestAnimationFrame(demoFrame);
   }
   function demoStop() { if (DEMO.raf) { cancelAnimationFrame(DEMO.raf); DEMO.raf = 0; DEMO.phase = Math.max(0, performance.now() - DEMO.t0); } }
   function demoStart() { if (DEMO.raf) return; DEMO.t0 = performance.now() - DEMO.phase; DEMO.raf = requestAnimationFrame(demoFrame); }
@@ -74,15 +75,15 @@
     if (S.running) { // real position from the running session (same course), never the demo
       demoStop(); sv.classList.remove("mDemo");
       const fix = !!(M.view && M.snap && G.id != null), est = fix ? mapEstimate() : null, pos = fix ? est ?? M.prev : null;
-      previewMap.setProgress(pos ?? 0, "#00215D", { estimate: pos == null || est != null });
+      previewMap.setProgress(pos ?? 0, "#00215D", { estimate: pos == null || est != null }); previewMap.setKm(est != null ? est : G.dist, pos == null || est != null);
       const t = pos == null ? "측정 중 · 위치 찾는 중" : est != null ? "● 내 위치 (추정)" : "● 내 위치";
       if (chip.textContent !== t) chip.textContent = t; chip.className = "chip live"; return;
     }
     chip.textContent = "미리보기"; chip.className = "chip"; sv.classList.add("mDemo");
     cancelAnimationFrame(previewMap.anim); previewMap.anim = 0; previewMap.target = null;
     previewMap.avatar.classList.remove("est"); previewMap.ring.setAttribute("stroke", "#00215D"); previewMap.avatar.setAttribute("visibility", "visible");
-    if (RM.matches) { demoStop(); DEMO.phase = 0; previewMap.draw(0); return; } // reduced motion: stand still at START
-    if (previewMap.shown == null) previewMap.draw(0);
+    if (RM.matches) { demoStop(); DEMO.phase = 0; previewMap.draw(0); previewMap.setKm(0); return; } // reduced motion: stand still at START
+    if (previewMap.shown == null) { previewMap.draw(0); previewMap.setKm(0); }
     if (DEMO.vis && !$("setup").hidden && document.visibilityState !== "hidden") demoStart(); else demoStop();
   }
   const previewBib = () => { renderExSum(); if (!previewMap) return; previewMap.setBib(prefs.bib); previewSync(); };
@@ -95,7 +96,7 @@
   function renderPreview() {
     const c = previewCourse(); if (previewKey === c.key) return previewSync(); previewKey = c.key;
     demoStop(); DEMO.phase = 0; // new course → lap starts at START
-    previewMap = new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act, bib: prefs.bib, ph: "배번", scale: 1.8 }); previewBib();
+    previewMap = new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act, bib: prefs.bib, ph: "배번", scale: 1.8, theme: prefs.avatar }); previewBib();
     $("courseTitle").textContent = `${c.label} 공식 코스`;
     $("courseSteps").textContent = (geo(c.key).c.steps || []).join(" → ");
   }
@@ -105,7 +106,7 @@
   const M = { view: null, prev: null, trail: [], snap: null, off: false, fixAt: 0 };
   function mapStart(resume) {
     const c = S.course; if (!c.key) c.key = c.act === "run" ? "run" : "walk";
-    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true, bib: prefs.bib });
+    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true, bib: prefs.bib, theme: prefs.avatar });
     if (!resume) M.prev = null; M.trail = []; M.snap = null; M.off = false; M.fixAt = elapsed(); mapInfo();
   }
   function mapOnFix(lat, lng) {
@@ -126,6 +127,7 @@
     if (!$("setup").hidden) previewSync(); // home card mirrors my real position while measuring
     const C = M.view.course, haveFix = M.snap && G.id != null, est = haveFix ? mapEstimate() : null, pos = est ?? M.prev;
     M.view.setProgress(haveFix && pos != null ? pos : null, zoneColor, { estimate: est != null });
+    if (haveFix && pos != null) M.view.setKm(est != null ? est : G.dist, est != null); // km pill under the bib: measured distance (lock-mode estimate: '약 …km')
     $("mapOff").hidden = !(haveFix && M.off);
     if (!haveFix) { $("mapProg").textContent = S.gps && G.id != null ? "GPS 신호를 찾으면 내 위치가 보여요" : "GPS가 꺼져 있어 코스만 보여요"; return; }
     const frac = Math.max(0, Math.min(1, (pos ?? 0) / C.len));
@@ -152,6 +154,8 @@
       : [["moderate", `걷기 ${lo}~${hi}km/h`, `${Math.round(tFast)}~${Math.round(tSlow)}분`], ["vigorous", "조깅 8km/h", `약 ${Math.round(I.minutesFor(c.km, 8))}분`], ["vigorous", "달리기 9.7km/h", `약 ${Math.round(I.minutesFor(c.km, 9.7))}분`]];
     for (const [z, a, b] of rows) box.append(el("div", { class: "row" }, el("span", null, el("i", { class: "dot", style: { background: I.ZONES[z].color } }), `${I.ZONES[z].label} · ${a}`), el("b", null, b)));
   }
+  document.querySelectorAll("[data-avatar]").forEach((b) => b.addEventListener("click", () => { prefs.avatar = b.dataset.avatar; savePrefs();
+    setChecked("[data-avatar]", "avatar", prefs.avatar); for (const m of [previewMap, M.view]) if (m) m.setTheme(prefs.avatar); })); // applies instantly (home preview + measuring map)
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { prefs.mode = b.dataset.mode; savePrefs(); renderSetup(); }));
   document.querySelectorAll("[data-course]").forEach((b) => b.addEventListener("click", () => { prefs.course = b.dataset.course; savePrefs(); renderSetup(); }));
   // numeric fields: free typing (type=text + numeric keypad). Only digits (and one '.' for weight) are kept;

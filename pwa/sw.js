@@ -1,5 +1,5 @@
 // 온코런 2026 — offline cache (app shell, cache-first)
-const CACHE = "oncorun-pace-v20";
+const CACHE = "oncorun-pace-v21";
 const ASSETS = ["./", "./index.html", "./privacy.html", "./style.css", "./intensity.js", "./app.js", "./config.js", "./courses.js", "./map.js", "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
   "./img/course-walk.jpg", "./img/course-run.jpg", "./icons/avatar-walk.svg", "./icons/avatar-run.svg", "./icons/ios-share.svg", "./icons/ios-add.svg"];

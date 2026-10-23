@@ -57,23 +57,31 @@
 
   // opts: { act: 'walk'|'run', live: bool, bib: string }. Live view pans vertically to follow the avatar; big view shows the whole map.
   const BIB_OK = /^[0-9A-Za-z-]{1,12}$/;
+  // Avatar colour theme — switch here (one line). A = bright yellow #FFD60A, B = neon lime #B5F23D, C = coral #FF7A45; number/outline #00215D (style.css .avA/.avB/.avC)
+  const AVATAR_THEME = "A";
+  const TRAIL = { w: 7, outline: 4, dash: [14, 16] }; // dashed 'already travelled' overlay, image px at scale 1 (× opts.scale)
   const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
   function CourseMap(el, course, opts) { this.el = el; this.course = course; this.opts = opts || {}; this.big = false; this.render(); }
   CourseMap.prototype.render = function () {
     const C = this.course, el = this.el, im = C.c.img; while (el.firstChild) el.removeChild(el.firstChild);
     this.W = im.w; this.H = im.h; this.shown = null; this.target = null; this.anim = 0;
     const s = svg("svg", { viewBox: `0 0 ${im.w} ${im.h}`, preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": `${C.c.name} 공식 코스 지도` }, el);
-    this.svg = s;
+    this.svg = s; s.classList.add("av" + (["A", "B", "C"].includes(this.opts.theme) ? this.opts.theme : AVATAR_THEME));
     svg("image", { href: im.src, x: 0, y: 0, width: im.w, height: im.h, class: "mImg" }, s);
     const pts = C.px.map((p) => p.join(",")).join(" ");
     this.route = svg("polyline", { points: pts, class: "mRoute" }, s); // invisible hit-line on the drawn route (kept for tests/QA)
-    this.done = svg("polyline", { points: "", class: "mDone" }, s);
-    this.doneHi = svg("polyline", { points: "", class: "mDoneHi" }, s);
+    const k = this.opts.scale || 1, da = TRAIL.dash.map((v) => (v * k).toFixed(1)).join(" ");
+    this.done = svg("polyline", { points: "", class: "mDone", "stroke-width": ((TRAIL.w + TRAIL.outline) * k).toFixed(1), "stroke-dasharray": da }, s); // dark outline of the dashes
+    this.doneHi = svg("polyline", { points: "", class: "mDoneHi", "stroke-width": (TRAIL.w * k).toFixed(1), "stroke-dasharray": da }, s); // bright dashes on top of the route
     if (im.turnPx) svg("circle", { cx: im.turnPx[0], cy: im.turnPx[1], r: 26, class: "mTurn" }, s); // 반환점 (drawn on the image; ring = focus for tests/QA)
     this.avatar = svg("g", { class: "mAvatar", visibility: "hidden" }, s);
     this.ring = svg("circle", { r: 30, class: "mRing", "stroke-width": 8 }, this.avatar);
-    svg("circle", { r: 25, fill: "#fff" }, this.avatar);
+    svg("circle", { r: 25, class: "mDisc" }, this.avatar);
     this.icon = svg("image", { href: this.opts.act === "run" ? "icons/avatar-run.svg" : "icons/avatar-walk.svg", x: -22, y: -22, width: 44, height: 44 }, this.avatar);
+    this.kmG = svg("g", { class: "mKm", "aria-hidden": "true", visibility: "hidden" }, this.avatar);
+    this.kmR = svg("rect", { x: -40, y: 0, width: 80, height: 40, rx: 20, class: "mKmPill" }, this.kmG);
+    this.kmT = svg("text", { x: 0, y: 21, "font-size": "28", class: "mKmTxt", "text-anchor": "middle", "dominant-baseline": "central" }, this.kmG);
+    this.kmTxt = ""; this.kmW = 80;
     this.bibG = null; this.setBib(this.opts.bib);
     this.view();
   };
@@ -99,6 +107,21 @@
     this.bibG = g; this.bibH = 34 + h;
     if (this.shown != null) this.draw(this.shown);
   };
+  // distance pill under the bib: metres (null = hide); faint = estimated ('약 1.2km')
+  CourseMap.prototype.setKm = function (m, faint) {
+    if (m == null || !isFinite(m)) { this.kmG.setAttribute("visibility", "hidden"); this.kmTxt = ""; return; }
+    const t = `${faint ? "약 " : ""}${(Math.max(0, m) / 1000).toFixed(1)}km`;
+    this.kmG.setAttribute("visibility", "visible"); this.kmG.classList.toggle("est", !!faint);
+    if (t === this.kmTxt) return; this.kmTxt = t; this.kmT.textContent = t;
+    const n = [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e80 ? 1.6 : ch === "." ? 0.35 : 0.62), 0), w = Math.round(n * 28 + 22);
+    if (w !== this.kmW) { this.kmW = w; this.kmR.setAttribute("x", -w / 2); this.kmR.setAttribute("width", w); }
+    if (this.shown != null) this.draw(this.shown);
+  };
+  // avatar colour theme (participant's choice): 'A' | 'B' | 'C' — swaps the svg class; bib, disc, km pill and dashed trail follow via CSS vars
+  CourseMap.prototype.setTheme = function (t) {
+    const th = ["A", "B", "C"].includes(t) ? t : AVATAR_THEME; this.opts.theme = th;
+    for (const x of ["A", "B", "C"]) this.svg.classList.toggle("av" + x, x === th);
+  };
   CourseMap.prototype.setBig = function (on) { this.big = !!on; this.view(); };
   // live (small) view: full width of the map, a window that follows the avatar (and its bib)
   CourseMap.prototype.view = function () {
@@ -115,19 +138,23 @@
     this.done.setAttribute("points", pts); this.doneHi.setAttribute("points", pts);
     const k = this.opts.scale || 1; // opts.scale: bigger avatar on the small whole-course preview
     this.avatar.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})${k !== 1 ? ` scale(${k})` : ""}`);
-    if (this.bibG) { // keep the whole bib inside the map near the edges
-      const half = (this.bibW / 2 + 4) * k, dx = Math.max(half - p.x, Math.min(this.W - half - p.x, 0)) / k;
-      const dy = p.y + (this.bibH + 6) * k > this.H ? -(this.bibH + 40) : 0; // bottom edge: hang the bib above instead
-      this.bibG.setAttribute("transform", `translate(${dx.toFixed(1)},${dy})`);
+    const kmOn = this.kmTxt !== "", KH = 40, base = this.bibG ? this.bibH + 6 : 36; // km pill sits right under the bib (or under the disc)
+    { // keep the whole bib + km pill inside the map near the edges
+      const half = (Math.max(this.bibG ? this.bibW : 0, kmOn ? this.kmW : 0) / 2 + 4) * k, dx = Math.max(half - p.x, Math.min(this.W - half - p.x, 0)) / k;
+      const up = p.y + (base + (kmOn ? KH + 6 : 0)) * k > this.H; // bottom edge: hang bib + pill above instead
+      const dy = up && this.bibG ? -(this.bibH + 40) : 0;
+      if (this.bibG) this.bibG.setAttribute("transform", `translate(${dx.toFixed(1)},${dy})`);
+      const ky = up ? (this.bibG ? -this.bibH - 46 - KH : -36 - KH) : base;
+      this.kmG.setAttribute("transform", `translate(${dx.toFixed(1)},${ky})`);
     }
     this.shown = s; this.avatarXY = [p.x, p.y]; this.pxAlong = s; this.view();
   };
   // along: metres along the GPS route (null = no position yet). opts.estimate = position estimated (e.g. after the screen was locked)
   CourseMap.prototype.setProgress = function (along, color, opts) {
     const C = this.course;
-    if (along == null) { cancelAnimationFrame(this.anim); this.anim = 0; this.shown = this.target = null; this.avatar.setAttribute("visibility", "hidden"); this.done.setAttribute("points", ""); this.doneHi.setAttribute("points", ""); this.avatarXY = null; this.view(); return; }
+    if (along == null) { cancelAnimationFrame(this.anim); this.anim = 0; this.shown = this.target = null; this.avatar.setAttribute("visibility", "hidden"); this.done.setAttribute("points", ""); this.doneHi.setAttribute("points", ""); this.setKm(null); this.avatarXY = null; this.view(); return; }
     this.ring.setAttribute("stroke", color || "#475569"); this.avatar.setAttribute("visibility", "visible");
-    this.avatar.classList.toggle("est", !!(opts && opts.estimate));
+    this.avatar.classList.toggle("est", !!(opts && opts.estimate)); this.svg.classList.toggle("isEst", !!(opts && opts.estimate)); // faint dashes + dashed ring
     const s = C.toPx(along); this.targetPx = s;
     if (this.target != null && Math.abs(s - this.target) < 0.5) return; // same target: keep animating / stay
     this.target = s;
@@ -137,5 +164,5 @@
     const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) * (1 - k); this.draw(from + d * e); this.anim = k < 1 ? requestAnimationFrame(step) : 0; };
     this.anim = requestAnimationFrame(step);
   };
-  g.OncoMap = { Course, CourseMap, hav };
+  g.OncoMap = { Course, CourseMap, hav, AVATAR_THEME };
 })(window);

@@ -84,6 +84,16 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   ok("bib: input ≥44px tall, numeric keypad, max 12", await p.evaluate(() => { const b = document.getElementById("bib"); return b.getBoundingClientRect().height >= 44 && b.inputMode === "numeric" && b.maxLength === 12; }));
   ok("배번 entered → the preview avatar wears my bib (1234)", await p.evaluate(() => { const a = document.querySelector("#mapPreview .mAvatar"), t = a.querySelector(".mBib .mBibNum"); return a.getAttribute("visibility") === "visible" && !!t && t.textContent === "1234" && a.classList.contains("hasBib"); }));
   ok("v20: 배번 typed in 운동 설정 → home summary row says '배번 1234'", /배번 1234/.test(await p.textContent("#exSumText")));
+  { const avs = (sel) => p.evaluate((sel) => { const sv = document.querySelector(sel + " svg"); return { cls: ["A", "B", "C"].filter((t) => sv.classList.contains("av" + t)).join(""), disc: getComputedStyle(sv.querySelector(".mDisc")).fill, dash: getComputedStyle(sv.querySelector(".mDoneHi")).stroke,
+      pill: getComputedStyle(sv.querySelector(".mKmPill")).stroke, checked: [...document.querySelectorAll("[data-avatar]")].filter((b) => b.getAttribute("aria-checked") === "true").map((b) => b.getAttribute("aria-label")).join(),
+      saved: JSON.parse(localStorage.getItem("oncorun.prefs.v1") || "{}").avatar, sz: [...document.querySelectorAll(".sw")].every((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }) }; }, sel);
+    const d0 = await avs("#mapPreview");
+    ok("v21: 운동 설정 '아바타 색' — 3 round swatches 노랑/라임/코랄 (≥44px, radio), 노랑 by default", await p.isVisible("#exercise .swatches") && d0.cls === "A" && d0.checked === "노랑" && d0.sz && (await p.getAttribute(".swatches", "role")) === "radiogroup", JSON.stringify(d0));
+    await p.click('[data-avatar="B"]'); const d1 = await avs("#mapPreview");
+    ok("v21: pick 라임 → saved on this phone only, home avatar/bib disc + dashed trail switch to #B5F23D instantly", d1.cls === "B" && d1.checked === "라임" && d1.saved === "B" && d1.disc === "rgb(181, 242, 61)" && d1.dash === "rgb(181, 242, 61)" && d1.pill === "rgb(0, 33, 93)", JSON.stringify(d1));
+    await p.reload(); await p.waitForLoadState("networkidle"); const d2 = await avs("#mapPreview");
+    ok("v21: avatar colour persists after reload", d2.cls === "B" && d2.checked === "라임", JSON.stringify(d2));
+    await p.click('#tabBar [data-tab="exercise"]'); await p.click('[data-avatar="A"]'); ok("v21: back to 노랑", (await avs("#mapPreview")).cls === "A"); }
   await p.reload(); await p.waitForLoadState("networkidle"); ok("bib persists after reload (editable)", (await p.inputValue("#bib")) === "1234");
   await p.click('#tabBar [data-tab="exercise"]'); await p.evaluate(() => window.scrollTo(0, document.getElementById("bib").getBoundingClientRect().top + scrollY - 200)); await p.screenshot({ path: SHOT + "17-setup-bib.png" });
   await p.click('#tabBar [data-tab="setup"]'); await p.evaluate(() => window.scrollTo(0, 0));
@@ -95,6 +105,8 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   ok("live screen + live map shown", await p.isVisible("#live") && await p.isVisible("#mapLive svg"));
   ok("web lock mode: '휴대폰을 잠그고 주머니에' notice, NO wake lock by default", /잠그고 주머니에/.test(await p.textContent("#lockNote")) && await p.isVisible("#lockNote") && (await p.evaluate(() => window.__wake)) === 0);
   await move("walk", 20, 6.0, 1);
+  const lk = () => p.evaluate(() => { const sv = document.querySelector("#mapLive svg"); return { km: sv.querySelector(".mKmTxt").textContent, v: sv.querySelector(".mKm").getAttribute("visibility"), est: sv.querySelector(".mKm").classList.contains("est"), g: (__oncorun.G.dist / 1000).toFixed(1) + "km", len: sv.querySelector(".mDoneHi").getTotalLength(), dash: sv.querySelector(".mDoneHi").getAttribute("stroke-dasharray") }; });
+  const l1 = await lk();
   const live = await p.evaluate(() => ({ spd: speedNum.textContent, zone: zoneBig.textContent, t: timer.textContent }));
   ok("GPS live speed ≈6 km/h → 중강도", Math.abs(parseFloat(live.spd) - 6) < 0.6 && live.zone === "중강도", JSON.stringify(live));
   ok("timer runs", live.t === "00:20", live.t);
@@ -105,12 +117,14 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   const wm = await p.evaluate(() => { const M = __oncorun.M; const a = document.querySelector("#mapLive .mAvatar"); return { prog: mapProg.textContent, along: M.prev, d: M.snap.d, vis: a.getAttribute("visibility"), ring: a.querySelector(".mRing").getAttribute("stroke"), icon: a.querySelector("image").getAttribute("href"), trail: document.querySelector("#mapLive .mDoneHi").getAttribute("points").split(" ").length, xy: M.view.avatarXY, off: !mapOff.hidden }; });
   const wPct = Math.round(D / lenOf("walk") * 100);
   ok("walk ~1.2km: avatar on route, progress text", wm.vis === "visible" && wm.d < 3 && Math.abs(wm.along - D) < 30 && new RegExp(`^${(D / lenOf("walk") * 3.2).toFixed(1)} / 3\\.2km · ${wPct}%$`).test(wm.prog), JSON.stringify(wm));
+  { const l2 = await lk();
+    ok("v21 measuring map: km pill under the bib = measured distance (e.g. '1.2km'), grows; dashed trail grows with progress", l1.v === "visible" && !l1.est && l1.km === l1.g && l2.km === l2.g && parseFloat(l2.km) > parseFloat(l1.km) && l2.len > l1.len + 20 && !!l1.dash, JSON.stringify({ l1, l2 })); }
   ok("avatar = walker icon, ring = 중강도 green, trail drawn, no off-route hint", /avatar-walk/.test(wm.icon) && wm.ring === "#15803d" && wm.trail > 5 && !wm.off);
   ok("band shown after ~3 min / 300 m", await p.isVisible("#bandCard"));
   { const bb = await p.evaluate(() => { const v = __oncorun.M.view, a = document.querySelector("#mapLive .mAvatar"), t = a.querySelector(".mBibNum"), card = a.querySelector(".mBibCard");
       const tr = t.getBoundingClientRect(), cr = card.getBoundingClientRect(), p = v.course.pxAt(v.course.toPx(__oncorun.M.prev));
       return { txt: t.textContent, kids: t.children.length, px: v.pxAlong, tgt: v.targetPx, onRoute: Math.hypot(v.avatarXY[0] - p.x, v.avatarXY[1] - p.y), th: tr.height, inCard: tr.left >= cr.left && tr.right <= cr.right, fill: getComputedStyle(card).fill, num: getComputedStyle(t).fill }; });
-    ok("live map: avatar wears 배번 1234 (white bib, dark number, readable ≥12 css px)", bb.txt === "1234" && bb.kids === 0 && bb.inCard && bb.th >= 12 && bb.fill === "rgb(255, 255, 255)" && bb.num === "rgb(15, 23, 42)", JSON.stringify(bb));
+    ok("live map: avatar wears 배번 1234 (v21 bright yellow bib, dark #00215D number, readable ≥12 css px)", bb.txt === "1234" && bb.kids === 0 && bb.inCard && bb.th >= 12 && bb.fill === "rgb(255, 214, 10)" && bb.num === "rgb(0, 33, 93)", JSON.stringify(bb));
     ok("bib avatar advanced with progress and sits on the official route line", bb.px > pxA + 200 && Math.abs(bb.px - bb.tgt) < 1 && bb.onRoute < 1, JSON.stringify({ pxA, ...bb })); }
   await p.evaluate(() => window.scrollBy(0, document.querySelector("#mapWrap").getBoundingClientRect().top - 120)); await p.screenshot({ path: SHOT + "31-bib-avatar-walk.png" });
   await p.locator("#speedCard").scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, document.querySelector("#speedCard").getBoundingClientRect().top - 8));
@@ -254,6 +268,9 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
     { await p8.click('#tabBar [data-tab="exercise"]'); const e0 = await p8.evaluate(() => __oncorun.G.dist); await mv(10);
       const ex = await p8.evaluate(() => ({ tab: !exercise.hidden, banner: !runBanner.hidden && runBanner.getBoundingClientRect().height >= 48, run: __oncorun.S.running, gid: __oncorun.G.id, dist: __oncorun.G.dist, time: rbTime.textContent }));
       ok("v20: switching to 운동 설정 while measuring → banner still on top, measurement keeps going", ex.tab && ex.banner && ex.run && ex.gid != null && ex.dist > e0 + 5, JSON.stringify({ e0, ex }));
+      await p8.click('[data-avatar="C"]'); const lc = await p8.evaluate(() => { const sv = document.querySelector("#mapLive svg"); return { c: sv.classList.contains("avC"), disc: getComputedStyle(sv.querySelector(".mDisc")).fill, dash: getComputedStyle(sv.querySelector(".mDoneHi")).stroke, run: __oncorun.S.running }; });
+      ok("v21: colour picked while measuring → measuring map avatar + dashed trail turn 코랄 right away, session untouched", lc.c && lc.disc === "rgb(255, 122, 69)" && lc.dash === "rgb(255, 122, 69)" && lc.run, JSON.stringify(lc));
+      await p8.click('[data-avatar="A"]');
       await p8.click('#tabBar [data-tab="records"]'); ok("v20: 기록 tab while measuring → banner still shown, session running", await p8.evaluate(() => !records.hidden && !runBanner.hidden && __oncorun.S.running));
       ok("v20: back from a tab while measuring → 홈 (session untouched)", await p8.evaluate(() => __oncorun.backAction() === true && !setup.hidden && __oncorun.S.running)); }
     await p8.screenshot({ path: SHOT + "46-home-measuring-banner.png" });
@@ -409,6 +426,8 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p4.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await p4.clock.runFor(1000);
   { const est = await p4.evaluate(() => ({ prog: mapProg.textContent, est: document.querySelector("#mapLive .mAvatar").classList.contains("est"), px: __oncorun.M.view.pxAlong, bib: !!document.querySelector("#mapLive .mBib") }));
     ok("unlock before the first fix: avatar moves forward to an estimate from my pace ('약 … (추정)'), no bib when none entered", est.est && /^약 .*\(추정\)$/.test(est.prog) && est.px > preLock.px && !est.bib, JSON.stringify({ ...est, pre: preLock.px })); }
+    { const kp = await p4.evaluate(() => { const g = document.querySelector("#mapLive .mKm"); return { t: g.querySelector(".mKmTxt").textContent, v: g.getAttribute("visibility"), est: g.classList.contains("est"), op: +getComputedStyle(g.querySelector(".mKmTxt")).opacity, svgEst: document.querySelector("#mapLive svg").classList.contains("isEst") }; });
+      ok("v21 lock-mode estimate: km pill under the avatar reads faint '약 x.xkm' (dashed pill), dashed trail lighter", kp.v === "visible" && /^약 \d\.\dkm$/.test(kp.t) && kp.est && kp.op < 1 && kp.svgEst, JSON.stringify(kp)); }
   { const [la, lo] = along("walk", D); await c4.setGeolocation({ latitude: la, longitude: lo, accuracy: 8 }); } await p4.clock.runFor(2000);
   const after = await p4.evaluate(() => ({ e: __oncorun.elapsed(), d: __oncorun.G.dist, gaps: __oncorun.G.gaps, note: gapText.textContent, vis: !gapNote.hidden }));
   { const a2 = await p4.evaluate(() => ({ prev: __oncorun.M.prev, est: document.querySelector("#mapLive .mAvatar").classList.contains("est"), prog: mapProg.textContent }));
@@ -454,6 +473,14 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
         await q.locator("#mapPreview").scrollIntoViewIfNeeded();
         const a1 = await av(); await q.waitForTimeout(1200); const a2 = await av();
         ok(`[${eng}] home: bib avatar ('배번' placeholder) on the course card moves along the course over time; chip '미리보기'`, a1.v === "visible" && a1.bib === "배번" && a1.chip === "미리보기" && /걷기/.test(a1.lbl) && dist(a1, a2) > 20, JSON.stringify({ a1, a2 }));
+        { const tk = () => q.evaluate(() => { const sv = document.querySelector("#mapPreview svg"), hi = sv.querySelector(".mDoneHi"), km = sv.querySelector(".mKm");
+            return { theme: sv.classList.contains("avA"), disc: getComputedStyle(sv.querySelector(".mDisc")).fill, card: getComputedStyle(sv.querySelector(".mBibCard")).fill, num: getComputedStyle(sv.querySelector(".mBibNum")).fill,
+              dash: hi.getAttribute("stroke-dasharray") || "", outline: getComputedStyle(sv.querySelector(".mDone")).stroke, len: hi.getTotalLength ? hi.getTotalLength() : 0, kmV: km.getAttribute("visibility"), km: sv.querySelector(".mKmTxt").textContent,
+              below: (() => { const k = km.getBoundingClientRect(), c = sv.querySelector(".mBibCard").getBoundingClientRect(); return k.top >= c.bottom - 1 || k.bottom <= c.top + 1; })() }; });
+          const k1 = await tk(); await q.waitForTimeout(900); const k2 = await tk(); const n = (t) => parseFloat(t);
+          ok(`[${eng}] v21: bright avatar (theme A: yellow #FFD60A disc + bib card, number #00215D) with a white glow`, k1.theme && k1.disc === "rgb(255, 214, 10)" && k1.card === "rgb(255, 214, 10)" && k1.num === "rgb(0, 33, 93)", JSON.stringify(k1));
+          ok(`[${eng}] v21: travelled part = dashed overlay on the route (dark outline + bright dashes) that grows as the avatar moves`, /^\d+(\.\d+)? \d+(\.\d+)?$/.test(k1.dash) && k1.outline === "rgb(0, 33, 93)" && (k2.len > k1.len + 5 || n(k1.km) > 2.6), JSON.stringify({ k1, k2 }));
+          ok(`[${eng}] v21: km pill under the bib (above it when flipped at the map's bottom edge, never overlapping) counts '0.0km'→'3.2km' along the preview lap`, k1.kmV === "visible" && /^\d\.\dkm$/.test(k1.km) && /^\d\.\dkm$/.test(k2.km) && k1.below && (n(k2.km) > n(k1.km) || n(k1.km) > 2.6) && n(k2.km) <= 3.2, JSON.stringify({ k1: k1.km, k2: k2.km })); }
         await q.click('[data-course="run"]'); const r1 = await av(); await q.waitForTimeout(1000); const r2 = await av();
         ok(`[${eng}] switch to 뛰기 5km → avatar instantly on the run course (runner icon), restarts at START, keeps moving`, /뛰기/.test(r1.lbl) && /avatar-run/.test(r1.icon) && fromStart(r1) < 150 && dist(r1, r2) > 15, JSON.stringify({ r1, r2 }));
         await q.click('#tabBar [data-tab="records"]'); const o1 = await av(); await q.waitForTimeout(700); const o2 = await av();

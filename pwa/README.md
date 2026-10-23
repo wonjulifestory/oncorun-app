@@ -14,6 +14,7 @@
 - 홈: 코스 타일(걷기 3.2km / 뛰기 5km) → 코스 지도 카드(‘미리보기’: 배번 아바타가 코스를 한 바퀴 약 13초에 돌고 FINISH에서 잠깐 멈춤, 배번이 없으면 회색 ‘배번’) → 요약 한 줄(‘🎯 목표 30~43분 · 📱 휴대폰만 · 배번 1234 ›’, 누르면 운동 설정) → ▶ 시작(390x844에서 스크롤 없이 보임, 탭 바 위에 고정).
   - 미리보기는 화면 밖·앱이 숨겨지면 멈추고, ‘움직임 줄이기’면 START에 가만히 있음. 측정 중에는 실제(또는 추정) 내 위치를 보여 주고 칩이 ‘● 내 위치’로 바뀜.
 - 운동 설정: 워치 선택(세그먼트 + 워치 안내 + 심박수 범위), 내 정보(나이·몸무게·배번, 선택), GPS로 속도 보기, 말하기 테스트, 중강도 목표. 모두 이 휴대폰에만 저장.
+- 아바타(v21): 밝은 색, 참가자가 직접 골라요 — 운동 설정 › 내 정보 ‘🎨 아바타 색’ (노랑 #FFD60A 기본 · 라임 #B5F23D · 코랄 #FF7A45; 숫자·테두리 #00215D, 흰 빛 테두리). 이 휴대폰에만 저장(`oncorun.prefs.v1.avatar`), 홈 미리보기·측정 지도에 바로 적용. 기본값은 `map.js`의 `AVATAR_THEME`. 지나온 길은 원래 코스 위에 점선(어두운 테두리 + 밝은 점선), 배번 밑에 현재 거리(예: 1.2km; 화면 잠금 뒤 추정이면 흐린 ‘약 1.2km’ + 점선 테두리). 홈 미리보기에선 코스를 따라 0.0→3.2km / 0.0→5.0km.
 - 측정: 대시보드(큰 시간, 속도, 강도 알약, 거리·페이스·MET, 큰 말하기 테스트 버튼, 지도 카드).
 - 긴 설명은 화면에 두지 않고 `?`/‘자세히’ 바텀 시트(`#helpSheet`)로 옮겼습니다. 글자 크기 28/20/16/14, 시스템 글꼴, 8px 격자, 누르는 곳 44px 이상, safe-area 대응, 움직임 줄이기 설정 존중.
 
@@ -25,7 +26,7 @@
 배포 → `npx @bubblewrap/cli init --manifest https://<domain>/manifest.json` → 생성된 키의 SHA-256을 assetlinks에 입력 → 다시 배포.
 Play 등록용 개인정보 처리방침 URL: `https://oncorun.pages.dev/privacy`
 
-## 배포 (Cloudflare Pages, 프로젝트 `oncorun`, 계정 wonjulife@gmail.com)
+## 배포 (Cloudflare Pages, 프로젝트 `oncorun`)
 - 주소: https://oncorun.pages.dev (Pages는 `/x.html`을 `/x`로 308 이동시킴. sw.js는 이동된 응답을 깨끗한 사본으로 저장)
 - 배포 폴더에는 실행 파일만 넣음: `_headers index.html privacy.html app.js map.js courses.js intensity.js config.js style.css manifest.json sw.js icons/ img/`
 - 다시 배포: `wrangler pages deploy <배포폴더> --project-name oncorun --branch main` (Node 22 이상)
