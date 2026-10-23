@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>온코런 2026</title>
+<meta name="description" content="제2회 온코런 참가자용: 걷기·달리기 속도로 가벼운·중강도·고강도 운동을 익혀 보세요.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#00215D">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="온코런 2026">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="appTop" id="appTop">
+<header class="top">
+  <img src="icons/icon-192.png" alt="" width="36" height="36">
+  <div class="brand"><h1>온코런 2026 <span id="appVersion" class="appVersion" hidden></span></h1><p>11.7(토) · 연세대 신촌캠퍼스</p></div>
+  <button id="helpBtn" class="iconBtn" type="button" aria-label="도움말 열기" aria-haspopup="dialog">?</button>
+</header>
+<!-- 측정 중 banner: shown on every non-measuring screen while a session runs; tap → back to the measuring screen -->
+<button id="runBanner" class="runBanner" type="button" hidden aria-label="측정 중이에요. 누르면 측정 화면으로 돌아가요">
+  <span class="rbDot" aria-hidden="true"></span>
+  <span class="rbMain"><b>측정 중</b><span id="rbCourse"></span></span>
+  <span class="rbStat"><b id="rbTime">00:00</b><span id="rbDist"></span></span>
+  <span class="rbGo" aria-hidden="true">돌아가기 ›</span>
+</button>
+</div>
+
+<div id="installBar" class="installBar" hidden>
+  <span>📲 홈 화면에 설치하기</span>
+  <button id="installBtnTop" class="btn primary">앱 설치</button>
+  <button id="installClose" class="btn link" aria-label="닫기">✕</button>
+</div>
+<div id="inAppBar" class="platBar warn" hidden>
+  <p class="strong" id="inAppTitle">Safari에서 열어 주세요</p>
+  <p class="small" id="inAppText">앱 속 브라우저는 GPS가 잘 안 돼요. ⋯ 메뉴 → ‘Safari로 열기’</p>
+  <div class="row2"><button id="openExternal" class="btn primary" hidden>Safari로 열기</button><button id="copyLink" class="btn secondary">주소 복사</button></div>
+</div>
+<main>
+<!-- ============ 홈 (준비) ============ -->
+<section id="setup" class="screen">
+  <section id="androidGuide" class="card guide" hidden aria-labelledby="andH">
+    <div class="guideHead"><h2 id="andH">📲 홈 화면에 추가</h2><button id="androidGuideClose" class="iconBtn ghost" type="button" aria-label="나중에 할게요">✕</button></div>
+    <ol class="guideSteps">
+      <li><span class="stepIcon" aria-hidden="true">⋮</span><span>크롬 ⋮ 메뉴</span></li>
+      <li><span class="stepIcon" aria-hidden="true">＋</span><span>홈 화면에 추가</span></li>
+      <li><img src="icons/icon-192.png" alt="" width="40" height="40"><span>설치</span></li>
+    </ol>
+    <button id="andInstallBtn" class="btn primary wide" type="button" hidden>홈 화면에 앱 설치</button>
+  </section>
+  <section id="iosGuide" class="card guide" hidden aria-labelledby="iosH">
+    <div class="guideHead"><h2 id="iosH">📲 홈 화면에 추가</h2><button id="iosGuideClose" class="iconBtn ghost" type="button" aria-label="나중에 할게요">✕</button></div>
+    <p class="small" id="iosNotSafari" hidden>Safari에서 추가해 주세요.</p>
+    <ol class="guideSteps">
+      <li><img src="icons/ios-share.svg" alt="" width="40" height="40"><span>공유 버튼</span></li>
+      <li><img src="icons/ios-add.svg" alt="" width="40" height="40"><span>홈 화면에 추가</span></li>
+      <li><img src="icons/icon-192.png" alt="" width="40" height="40"><span>추가</span></li>
+    </ol>
+  </section>
+
+  <div class="tiles" role="radiogroup" aria-label="코스">
+    <button class="tile" data-course="walk" role="radio" aria-checked="true">
+      <svg class="tIcon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="26" cy="7" r="4.5"/><path d="M24 14l-6 4-3 9M24 14l4 11 7 4M24 14l-3 14-6 15M21 28l7 6 2 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="tTxt"><span class="tName">걷기</span><span class="tKm">3.2km</span><span class="tSub">교내 순환</span></span></button>
+    <button class="tile" data-course="run" role="radio" aria-checked="false">
+      <svg class="tIcon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="31" cy="7" r="4.5"/><path d="M29 15l-9 3-5 7M29 15l-5 12 9 6 1 10M24 27l-6 8-9 1M29 15l5 8 8 1" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="tTxt"><span class="tName">뛰기</span><span class="tKm">5km</span><span class="tSub">안산자락길</span></span></button>
+  </div>
+
+  <div class="card mapCard" id="mapCard">
+    <div class="cardHead"><h3 class="mapTitle" id="courseTitle">걷기 3.2km 공식 코스</h3><span class="headR"><span id="mapChip" class="chip">미리보기</span><button id="previewExpand" class="iconBtn ghost" type="button" aria-label="공식 코스 지도 크게 보기" aria-expanded="false">⤢ 크게</button></span></div>
+    <div class="mapReadout" aria-label="지도 거리와 시작부터의 시간">
+      <div><span>거리</span><b id="previewDistance">0.0km</b></div>
+      <div><span id="previewTimeLabel">시작부터 (예상)</span><b id="previewTime">00:00</b></div>
+    </div>
+    <div class="courseLayout">
+      <div id="mapPreview" class="map preview" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
+      <aside class="courseDescription" aria-label="코스 설명"><b>코스 안내</b><ol class="courseSteps" id="courseSteps"></ol></aside>
+    </div>
+    <p id="previewPace" class="small previewPace"></p>
+    <button id="previewClose" class="btn primary mapClose" hidden>닫기</button>
+  </div>
+  <button id="exSummary" class="card sumRow" type="button" aria-label="운동 설정 열기">
+    <span id="exSumText" class="sumText">목표 30~43분 · 📱 휴대폰만</span><span class="more" aria-hidden="true">›</span>
+  </button>
+  <div class="homeActions">
+    <button id="exerciseBtn" class="btn secondary huge" type="button">운동 설정 (1)</button>
+    <button id="startBtn" class="btn primary huge">시작 (2)</button>
+  </div>
+  <p id="startNote" class="small center strong" hidden>측정 중이에요 · 끝내기는 측정 화면에서</p>
+</section>
+
+<!-- ============ 운동 설정 ============ -->
+<section id="exercise" class="screen" hidden aria-labelledby="exH">
+  <div class="exerciseTop"><button id="exerciseBack" class="btn backBtn" type="button">← 이전</button><h2 class="pageTitle" id="exH">운동 설정</h2></div>
+
+  <h2 class="secTitle">워치</h2>
+  <div class="seg" role="radiogroup" aria-label="워치 여부">
+    <button class="segBtn" data-mode="nowatch" role="radio" aria-checked="true">📱 휴대폰만</button>
+    <button class="segBtn" data-mode="watch" role="radio" aria-checked="false">⌚ 워치 있음</button>
+  </div>
+  <div id="watchPanel" class="watch" hidden>
+    <div id="watchNotice" class="note watchNotice" role="note">
+      <p class="strong">⌚ 워치(애플워치·갤럭시 워치 등) 심박수는 자동으로 연결되지 않아요.</p>
+      <p>워치에 보이는 심박수를 <b>직접 입력</b>해 주세요.</p>
+    </div>
+    <p id="hrRange" class="small strong"></p>
+  </div>
+
+  <h2 class="secTitle">내 정보 <span class="opt">선택</span></h2>
+  <div class="card profile">
+    <div class="pGrid">
+      <label class="field">나이
+        <input id="age" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" placeholder="55" aria-describedby="ageErr"></label>
+      <label class="field">몸무게 kg
+        <input id="weight" type="text" inputmode="decimal" maxlength="5" autocomplete="off" enterkeyhint="done" placeholder="60" aria-describedby="weightErr"></label>
+      <label class="field bibField" for="bib">배번
+        <input id="bib" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="1234" aria-describedby="bibErr"></label>
+    </div>
+    <p id="ageErr" class="small err" role="alert" hidden>나이는 10~100 사이로 넣어 주세요.</p>
+    <p id="weightErr" class="small err" role="alert" hidden>몸무게는 25~200kg 사이로 넣어 주세요.</p>
+    <p id="bibErr" class="small err" role="alert" hidden>배번은 숫자·영문·- 12자까지예요.</p>
+    <div class="avRow"><span id="avLbl">🎨 아바타 색</span>
+      <span class="swatches" role="radiogroup" aria-labelledby="avLbl">
+        <button class="sw swA" type="button" data-avatar="A" role="radio" aria-checked="true" aria-label="노랑"></button>
+        <button class="sw swB" type="button" data-avatar="B" role="radio" aria-checked="false" aria-label="라임"></button>
+        <button class="sw swC" type="button" data-avatar="C" role="radio" aria-checked="false" aria-label="코랄"></button>
+      </span></div>
+  </div>
+
+  <div id="targetCard" class="card target"></div>
+  <div class="exerciseActions">
+    <button id="exerciseDone" class="btn primary huge" type="button">설정 완료</button>
+    <button id="exercisePrevious" class="btn secondary huge" type="button">이전 화면</button>
+  </div>
+</section>
+
+<!-- ============ 기록 ============ -->
+<section id="records" class="screen" hidden aria-labelledby="histH">
+  <h2 class="pageTitle" id="histH">기록</h2>
+  <div class="card week">
+    <div class="weekTop"><span>이번 주 중강도</span><span><b id="weekMin">0</b> / 150분</span></div>
+    <div class="wbar"><i id="weekBar"></i></div>
+  </div>
+  <ol id="histList" class="card hist"></ol>
+  <button id="clearHist" class="btn link" hidden>기록 모두 지우기</button>
+</section>
+
+<!-- ============ 설정 ============ -->
+<section id="settings" class="screen" hidden aria-labelledby="setH">
+  <h2 class="pageTitle" id="setH">앱 설정</h2>
+  <p class="small">휴대폰의 화면·GPS와 앱 기록을 관리해요.</p>
+  <section class="card" aria-labelledby="deviceSettingsH">
+    <h3 id="deviceSettingsH">측정 중 휴대폰 동작</h3>
+    <label class="check"><span>화면 켜짐 유지</span><input id="keepScreenOn" type="checkbox" class="switch" aria-describedby="screenOnStatus"></label>
+    <p id="screenOnStatus" class="small" role="status"></p>
+    <label class="check"><span>GPS로 속도·거리 측정</span><input id="useGps" type="checkbox" class="switch" checked aria-describedby="gpsSettingNote"></label>
+    <p id="gpsSettingNote" class="small">GPS 설정은 다음 측정부터 적용돼요.</p>
+  </section>
+  <section class="card" aria-labelledby="lockedTrackingH">
+    <h3 id="lockedTrackingH">화면을 잠그면?</h3>
+    <p class="small"><b>시간은 이어서 계산해요.</b> 화면을 다시 켜면 시작부터의 시간이 표시돼요.</p>
+    <p class="small">잠금 중에는 GPS가 멈출 수 있어 속도·거리의 연속 측정은 보장되지 않아요. GPS를 계속 보려면 화면 켜짐 유지를 사용해 주세요.</p>
+    <p class="small">휴대폰 전원을 끈 동안에는 위치를 기록할 수 없어요.</p>
+  </section>
+  <div class="card list">
+    <button class="row" type="button" data-help="install"><span>📲 홈 화면에 추가</span><span class="more">›</span></button>
+    <button class="row" type="button" data-help="lock"><span>🔒 화면이 꺼지면</span><span class="more">›</span></button>
+    <button class="row" type="button" data-help="faq"><span>❓ 자주 묻는 질문</span><span class="more">›</span></button>
+  </div>
+  <button id="installBtn" class="btn primary wide" hidden>앱 설치</button>
+  <details class="card" id="privacyCard">
+    <summary>🔒 개인정보</summary>
+    <ul class="bullets">
+      <li>위치·심박수는 <b>이 휴대폰 안에서만</b> 써요. 전송 없음.</li>
+      <li>위치 좌표는 저장하지 않아요.</li>
+      <li>기록·배번은 이 휴대폰에만 저장돼요.</li>
+      <li>서버·광고·분석 도구 없음. 블루투스 안 써요.</li>
+    </ul>
+    <button id="clearAll" class="btn secondary wide">기록 모두 지우기</button>
+  </details>
+  <details class="card" id="aboutCard">
+    <summary>ℹ️ 앱 정보 · 출처</summary>
+    <p class="small">Ainsworth 2011 Compendium · WHO 2020 · 보건복지부 신체활동 지침 · ACSM·CDC 심박 구간 (중강도 64~76%, 고강도 77%+). 고강도 1분 = 중강도 2분. 칼로리·심박 기준은 추정치예요.</p>
+    <p class="small strong">의학적 조언을 대신하지 않아요.</p>
+  </details>
+  <footer>
+    <a href="privacy.html">개인정보 처리방침</a>
+    <a href="mailto:oncorun1885@gmail.com">문의 메일</a>
+  </footer>
+</section>
+
+<!-- ============ 측정 화면 ============ -->
+<section id="live" class="screen" hidden>
+  <div class="liveTop"><button id="backBtn" class="btn backBtn" type="button" aria-label="홈으로 가기 · 측정은 계속돼요">← 홈</button><span id="liveCourse"></span><span id="wakeBadge" class="badge" hidden>화면 켜짐</span></div>
+  <div class="timer" id="timer" aria-live="off">00:00</div>
+  <div id="gapNote" class="gapNote" role="status" hidden><span id="gapText"></span><span class="gapFinish">결승선이면 <b>🏁 완주</b>를 눌러요.</span><button id="gapClose" class="btn link" aria-label="알림 닫기">확인</button></div>
+
+  <div id="speedCard" class="speed zone-none">
+    <div class="speedTop"><span class="speedLabel">지금 속도</span><span class="zoneBig" id="zoneBig">GPS 찾는 중…</span></div>
+    <div class="speedVal"><span id="speedNum">–</span><small>km/h</small></div>
+    <div class="kpis">
+      <div><span>거리</span><b id="liveDist">–</b></div>
+      <div><span>페이스</span><b id="paceNow">–</b></div>
+      <div><span>MET</span><b id="metNow">–</b></div>
+    </div>
+  </div>
+  <p id="gpsStatus" class="gps small"></p>
+
+  <div id="lockNote" class="lockNote" hidden><b id="lockTitle"></b><span id="lockText"></span><button class="btn link lockMore" type="button" data-help="lock">자세히</button></div>
+  <div id="mapWrap" class="mapWrap card">
+    <div class="mapReadout" aria-label="지도 거리와 시작부터의 시간">
+      <div><span>거리</span><b id="liveMapDistance">–</b></div>
+      <div><span id="liveMapTimeLabel">시작부터</span><b id="liveMapTime">00:00</b></div>
+    </div>
+    <div id="mapLive" class="map live" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
+    <div class="mapInfo"><b id="mapProg">–</b><span id="mapOff" class="offHint" hidden>코스를 벗어났어요</span></div>
+    <button id="mapClose" class="btn primary mapClose" hidden>닫기</button>
+  </div>
+  <div id="hrCard" class="card hr" hidden>
+    <div class="hrRow">
+      <div><div class="speedLabel">심박수</div><div class="hrVal"><span id="hrNum">–</span><small>bpm</small></div></div>
+      <div class="hrZone" id="hrZone">–</div>
+    </div>
+    <div class="hrInput">
+      <input id="hrManual" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" placeholder="워치 심박수" aria-label="심박수 직접 입력 (bpm)">
+      <button id="hrSave" class="btn secondary">입력</button>
+    </div>
+    <p class="small" id="hrSrc">워치 심박수를 넣어 주세요.</p>
+  </div>
+
+  <div class="card band" id="bandCard" hidden>
+    <div class="small strong" id="bandTitle">지금 도착하면?</div>
+    <div class="bar" id="bar"></div>
+    <div class="small" id="bandNote"></div>
+  </div>
+
+  <div class="ctrl">
+    <button id="pauseBtn" class="btn secondary huge">⏸ 일시정지</button>
+    <button id="cancelBtn" class="btn secondary huge" type="button">■ 중지</button>
+    <button id="finishBtn" class="btn finish huge">🏁 완주</button>
+  </div>
+  <div id="saveError" class="card" role="alert" hidden><p>기록을 저장하지 못했어요. 측정을 일시정지했어요. 저장 공간을 확인한 뒤 다시 저장해 주세요. 저장될 때까지 이 화면을 닫지 마세요.</p><button id="retrySave" class="btn primary wide" type="button">기록 다시 저장</button></div>
+  <button id="saverBtn" class="btn secondary wide">🌙 절전 화면</button>
+</section>
+
+<!-- ============ 결과 화면 ============ -->
+<section id="summary" class="screen" hidden>
+  <div class="sumTop"><button id="sumBack" class="btn backBtn" type="button" aria-label="홈 화면으로 가기">← 홈</button></div>
+  <h2 class="center" id="sumTitle">수고하셨어요! 🎉</h2>
+  <div id="sumBib" class="sumBib" hidden><span>배번</span><b id="sumBibNum"></b></div>
+  <p class="center small" id="sumDate"></p>
+  <div id="sumZone" class="sumZone"></div>
+  <div class="ringWrap" id="resultRing">
+    <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+      <circle cx="60" cy="60" r="52" class="ringBg"/><circle cx="60" cy="60" r="52" class="ringFg" id="ringFg"/>
+    </svg>
+    <div class="ringText"><b id="ringPct">0%</b><span>주 150분 중</span></div>
+  </div>
+  <p class="center strong ringCap" id="ringCap"></p>
+  <p class="center strong" id="sumModEq"></p>
+  <dl class="stats" id="stats"></dl>
+  <p class="center remain" id="sumRemain"></p>
+  <p class="small center" id="sumNote"></p>
+  <p class="small center sumLock" id="sumLock" hidden>🔒 화면이 꺼진 동안은 공식 거리와 시간으로 계산했어요.</p>
+  <button id="againBtn" class="btn primary huge">다시 측정하기</button>
+</section>
+</main>
+
+<nav id="tabBar" class="tabBar" aria-label="메뉴">
+  <button class="tab" type="button" data-tab="setup" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>홈</span></button>
+  <button class="tab" type="button" data-tab="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg><span>기록</span></button>
+  <button class="tab" type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>앱 설정</span></button>
+</nav>
+
+<!-- 절전 화면 (optional): black, large text, repaints every ~3 s -->
+<div id="saver" class="saver" role="button" tabindex="0" aria-label="절전 화면 · 누르면 돌아가요" hidden>
+  <div class="svTime" id="svTime">00:00</div>
+  <div class="svSpeed"><b id="svSpeed">–</b> <small>km/h</small></div>
+  <div class="svZone" id="svZone">–</div>
+  <div class="svKm" id="svKm"></div>
+  <div class="svWake" id="svWake"></div>
+</div>
+
+<!-- 측정 끝내기: 계속하기 / 기록 저장하고 끝내기 / 기록 없이 끝내기 (← 이전 goes home and keeps measuring) -->
+<div id="backSheet" class="sheetWrap" hidden>
+  <div class="sheetDim" id="backDim"></div>
+  <div class="sheet" id="backPanel" role="dialog" aria-modal="true" aria-labelledby="backH" aria-describedby="backText">
+    <span class="grab" aria-hidden="true"></span>
+    <h2 id="backH">측정을 끝낼까요?</h2>
+    <p id="backText" class="small strong"></p>
+    <button id="backContinue" class="btn primary huge" type="button">계속 측정하기</button>
+    <button id="backSave" class="btn secondary huge" type="button">중도 종료 기록 저장</button>
+    <button id="backDiscard" class="btn danger huge" type="button">기록 없이 끝내기</button>
+  </div>
+</div>
+
+<!-- 도움말 시트: all longer explanations live here -->
+<div id="helpSheet" class="sheetWrap" hidden>
+  <div class="sheetDim" id="helpDim"></div>
+  <div class="sheet helpSheet" id="helpPanel" role="dialog" aria-modal="true" aria-labelledby="helpH" tabindex="-1">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="sheetHead"><h2 id="helpH">도움말</h2><button id="helpClose" class="iconBtn ghost" type="button" aria-label="도움말 닫기">✕</button></div>
+    <div class="helpBody" id="helpBody">
+      <section id="help-exercise" aria-labelledby="exerciseHelpH">
+        <h3 id="exerciseHelpH">운동 시 참고사항</h3>
+        <ul class="bullets">
+          <li>속도 강도(MET)는 성인 평균을 이용한 추정치예요.</li>
+          <li>약·항암치료로 심박수가 달라질 수 있어요.</li>
+          <li>오르막에선 속도를 줄이세요.</li>
+          <li class="stop">어지럽거나 가슴이 아프면 <b>즉시 멈추고</b> 운영진에게 알려 주세요.</li>
+          <li>치료 중이면 강도를 의료진과 상의하세요.</li>
+        </ul>
+      </section>
+      <section id="help-lock" aria-labelledby="lockH">
+        <h3 id="lockH">🔒 화면이 꺼지면</h3>
+        <ul class="bullets">
+          <li>시간은 계속 재요.</li>
+          <li>화면이 꺼지면 휴대폰이 GPS를 멈춰요. 지도엔 짐작한 위치가 흐리게 보여요.</li>
+          <li>결승선에서 화면을 켜고 <b>🏁 완주</b>. 강도는 공식 거리 ÷ 시간으로 계산해요.</li>
+          <li>계속 보려면 <b>🌙 절전 화면</b>을 켜 두세요.</li>
+        </ul>
+      </section>
+      <section id="help-install" aria-labelledby="instH">
+        <h3 id="instH">📲 홈 화면에 추가</h3>
+        <ul class="bullets">
+          <li><b>안드로이드</b>: 크롬 ⋮ 메뉴 → 홈 화면에 추가(앱 설치)</li>
+          <li><b>아이폰</b>: Safari 공유(□↑) → 홈 화면에 추가</li>
+          <li>한 번 열면 인터넷이 약해도 돼요.</li>
+        </ul>
+      </section>
+      <section id="faqCard" aria-labelledby="faqH">
+        <h3 id="faqH">❓ 자주 묻는 질문</h3>
+        <dl class="faq">
+          <dt>워치(애플워치·갤럭시 워치 등)를 연결할 수 있나요?</dt>
+          <dd>워치(애플워치·갤럭시 워치 등) 심박수는 자동으로 연결되지 않아요. 워치에 보이는 심박수를 직접 입력해 주세요.</dd>
+          <dt>플레이스토어나 앱스토어에서 받아야 하나요?</dt>
+          <dd>아니요. 웹앱이라 홈 화면에 추가하면 돼요.</dd>
+        </dl>
+      </section>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script src="intensity.js"></script>
+<script src="courses.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
