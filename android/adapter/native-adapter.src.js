@@ -9,8 +9,8 @@
 //       — falls back to @capacitor/geolocation if the tracker is unavailable
 //   navigator.wakeLock.request("screen")                → @capacitor-community/keep-awake
 //   navigator.bluetooth.requestDevice(heart_rate 0x180D)→ @capacitor-community/bluetooth-le
-//   Android back button (@capacitor/app backButton)       → app.js backAction(): sheet while measuring, never ends a session;
-//       on the home screen the app is minimized like a normal Android app
+//   Android back button (@capacitor/app backButton)       → app.js backAction(): measuring screen → home, session keeps running;
+//       on the home screen the app is minimized like a normal Android app (never exited while measuring)
 // It also disables the service worker and the "install as app" UI inside the app.
 // No network calls are made. Nothing is stored or sent anywhere.
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -213,11 +213,15 @@ if (isNative) {
 
   // ---------- 3b. Hardware / gesture back button ----------
   // A registered listener replaces Capacitor's default (WebView history / close). app.js sets OncorunNative.onBack:
-  // returns true when it handled back (closes sheet/map/절전 화면, opens the '측정 중' sheet, result → home).
+  // returns true when it handled back (closes sheet/map/절전 화면, measuring → home while still measuring, result → home).
   App.addListener("backButton", () => {
     let handled = false;
     try { const f = window.OncorunNative.onBack; handled = typeof f === "function" && !!f(); } catch {}
-    if (!handled) App.minimizeApp().catch(() => App.exitApp().catch(() => {})); // home: like a normal app (session-free here)
+    if (handled) return;
+    // home screen: minimize like a normal Android app. While measuring, the TrackerService (notification '온코런 2026 · 측정 중')
+    // keeps running in the background — never exit the app then, even if minimizing is unavailable.
+    let measuring = false; try { const m = window.OncorunNative.isMeasuring; measuring = typeof m === "function" && !!m(); } catch {}
+    App.minimizeApp().catch(() => { if (!measuring) App.exitApp().catch(() => {}); });
   }).catch(() => {});
 
   // ---------- 4. No service worker / no "install app" UI inside the app ----------

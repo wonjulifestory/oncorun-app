@@ -1,5 +1,3 @@
 // 배포 전에 채울 값 (빌드 단계 없음)
-window.ONCORUN_CONFIG = {
-  // 안드로이드 플레이스토어 앱 주소. 비워 두면 '준비 중'으로 표시됩니다. 예: "https://play.google.com/store/apps/details?id=com.oncorun.pace"
-  playStoreUrl: ""
-};
+// 온코런 2026은 PWA(웹앱) 전용이에요. 아이폰·안드로이드 모두 홈 화면에 추가해 써요 (플레이스토어 앱 없음).
+window.ONCORUN_CONFIG = {};

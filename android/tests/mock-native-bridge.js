@@ -36,6 +36,7 @@
       log.push([plugin, method, opts]);
       const T = (window.__tracker ||= { buf: [], seq: 0, timer: null, notif: window.__mockNotif || "prompt", status: [] });
       switch (plugin + "." + method) {
+        case "App.minimizeApp": return window.__mockMinFail ? Promise.reject(new Error("minimize unavailable")) : Promise.resolve(); // test: minimize failing must never exit while measuring
         case "Geolocation.checkPermissions": return Promise.resolve({ location: window.__mockLocPerm || "granted", coarseLocation: window.__mockLocPerm || "granted" });
         case "Geolocation.requestPermissions": return Promise.resolve({ location: window.__mockLocPerm || "granted", coarseLocation: window.__mockLocPerm || "granted" });
         case "OncorunTracker.notificationPermission": return Promise.resolve({ display: T.notif });

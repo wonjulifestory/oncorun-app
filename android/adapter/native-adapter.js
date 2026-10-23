@@ -2031,8 +2031,17 @@
         handled = typeof f2 === "function" && !!f2();
       } catch {
       }
-      if (!handled) App.minimizeApp().catch(() => App.exitApp().catch(() => {
-      }));
+      if (handled) return;
+      let measuring = false;
+      try {
+        const m = window.OncorunNative.isMeasuring;
+        measuring = typeof m === "function" && !!m();
+      } catch {
+      }
+      App.minimizeApp().catch(() => {
+        if (!measuring) App.exitApp().catch(() => {
+        });
+      });
     }).catch(() => {
     });
     try {

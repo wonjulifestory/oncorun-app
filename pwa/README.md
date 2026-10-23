@@ -1,18 +1,25 @@
 # 온코런 2026 (oncorun-pace-pwa)
 
-제2회 온코런(2026-11-07, 연세대 신촌캠퍼스) 참가자용 PWA. 정적 HTML/CSS/JS로 만들었고 빌드 단계가 없습니다. **아이폰(Safari)은 이 PWA를 쓰고, 안드로이드는 별도로 만드는 플레이스토어 앱을 씁니다.** 안드로이드 브라우저로 열면 플레이스토어 안내가 나옵니다(`config.js`의 `playStoreUrl`, 지금은 비어 있어 ‘준비 중’으로 표시).
+제2회 온코런(2026-11-07, 연세대 신촌캠퍼스) 참가자용 PWA. 정적 HTML/CSS/JS로 만들었고 빌드 단계가 없습니다. **PWA 전용입니다 (2026-10-23 사용자 결정): 아이폰(Safari)과 안드로이드(크롬) 모두 이 웹앱을 홈 화면에 추가해 씁니다. 플레이스토어 출시는 취소했습니다.** 안드로이드 브라우저로 열면 크롬 ‘홈 화면에 추가’ 안내(`#androidGuide`, 가능하면 설치 버튼)가 나오고, 화면이 꺼지면 아이폰과 같은 잠금 모드(시간은 계속, 짐작 위치를 흐리게 표시, 결승선에서 ‘🏁 완주’)로 동작합니다. 워치(애플워치·갤럭시 워치 등) 심박수는 자동으로 연결하지 않습니다(사용자 결정): 직접 입력 또는 말하기 테스트. 예전 Web Bluetooth 심박 연결 코드는 지웠고 `_headers`에서 `bluetooth=()`로 막았습니다.
 
 - `index.html`, `style.css`, `app.js` (UI·GPS·심박·기록), `intensity.js` (Compendium 2011 MET 보간, 강도 구간, 환산 분)
 - `manifest.json` (id, start_url, scope, standalone, 테마·배경 색, 192/512 + maskable 아이콘, screenshots), `sw.js` (버전별 캐시, 같은 출처 파일만 저장)
 - `privacy.html` 개인정보 처리방침(한국어), `_headers` Cloudflare Pages 보안 헤더
-- `.well-known/assetlinks.json`: **TWA 템플릿입니다.** `package_name`(`com.oncorun.pace`은 임시값)과 `sha256_cert_fingerprints`를 Play App Signing 키의 SHA-256 값으로 바꿔야 합니다(Play Console → 앱 무결성). 최종 도메인 루트(`https://<domain>/.well-known/assetlinks.json`)에서 제공돼야 하고, 하위 경로에 두면 인식되지 않습니다.
+- `.well-known/assetlinks.json`: **더 이상 쓰지 않음(플레이스토어 출시 취소).** 예전 TWA 템플릿: `package_name`(`com.oncorun.pace`은 임시값)과 `sha256_cert_fingerprints`를 Play App Signing 키의 SHA-256 값으로 바꿔야 합니다(Play Console → 앱 무결성). 최종 도메인 루트(`https://<domain>/.well-known/assetlinks.json`)에서 제공돼야 하고, 하위 경로에 두면 인식되지 않습니다.
 - `icons/` (`tools/make_icons.py`, Pillow로 생성), `screenshots/`, `tests/e2e.cjs`
+
+## 화면 구성 (v19 — 앱처럼 깔끔하게)
+- 위: 고정 앱 바(#00215D, 로고·대회명·`?` 도움말). 측정 중이면 바로 아래 ‘● 측정 중’ 배너.
+- 아래: 탭 바 **홈 / 기록 / 설정** (측정·결과 화면에선 숨김). 기록 = 이번 주 중강도 합계 + 기록 목록, 설정 = 홈 화면에 추가·말하기 테스트·화면 꺼짐·FAQ·개인정보·출처.
+- 홈: 큰 코스 타일(걷기 3.2km / 뛰기 5km), 코스 지도 카드, 중강도 목표, 워치 선택(세그먼트), ‘내 정보(선택)’ 한 줄(나이·몸무게·배번), ▶ 시작.
+- 측정: 대시보드(큰 시간, 속도, 강도 알약, 거리·페이스·MET, 큰 말하기 테스트 버튼, 지도 카드).
+- 긴 설명은 화면에 두지 않고 `?`/‘자세히’ 바텀 시트(`#helpSheet`)로 옮겼습니다. 글자 크기 28/20/16/14, 시스템 글꼴, 8px 격자, 누르는 곳 44px 이상, safe-area 대응, 움직임 줄이기 설정 존중.
 
 ## 로컬 실행·테스트
     python3 -m http.server 8473 --bind 127.0.0.1
     node tests/e2e.cjs http://127.0.0.1:8473/     # playwright-core + /usr/bin/google-chrome, 412x915 화면
 
-## TWA (나중에, 아직 패키지 안 만듦)
+## TWA / 플레이스토어 (취소됨 — PWA 전용으로 결정, 참고용으로만 남김)
 배포 → `npx @bubblewrap/cli init --manifest https://<domain>/manifest.json` → 생성된 키의 SHA-256을 assetlinks에 입력 → 다시 배포.
 Play 등록용 개인정보 처리방침 URL: `https://oncorun.pages.dev/privacy`
 
