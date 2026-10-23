@@ -82,19 +82,20 @@
     const b = String(bib == null ? "" : bib); this.bib = BIB_OK.test(b) ? b : "";
     if (this.bibG) { this.bibG.remove(); this.bibG = null; }
     this.avatar.classList.toggle("hasBib", !!this.bib);
-    if (!this.bib) return;
-    const n = this.bib.length, F0 = 46, CW = 0.62, MAXT = 230;          // image px (900 px wide map ≈ phone width)
+    const txt = this.bib || String(this.opts.ph || ""); // opts.ph: placeholder label (e.g. '배번') when no bib is entered — home preview only
+    if (!txt) return;
+    const n = [...txt].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e80 ? 1.55 : 1), 0), F0 = 46, CW = 0.62, MAXT = 230; // image px (900 px wide map ≈ phone width); CJK glyphs ≈ 1.55× wider
     const F = n * CW * F0 > MAXT ? MAXT / (n * CW) : F0, tw = n * CW * F;
     const w = Math.max(104, tw + 30), h = Math.max(58, F + 24);
     this.bibW = w;
-    const g = svg("g", { class: "mBib", "aria-hidden": "true" }); this.avatar.insertBefore(g, this.avatar.firstChild); // behind the avatar disc
+    const g = svg("g", { class: this.bib ? "mBib" : "mBib ph", "aria-hidden": "true" }); this.avatar.insertBefore(g, this.avatar.firstChild); // behind the avatar disc
     svg("line", { x1: 0, y1: 20, x2: 0, y2: 38, class: "mBibStrap" }, g);
     svg("rect", { x: -w / 2, y: 34, width: w, height: h, rx: 9, class: "mBibCard" }, g);
     svg("rect", { x: -w / 2 + 5, y: 39, width: w - 10, height: 7, rx: 3, class: "mBibBand" }, g);
     for (const [px, py] of [[-w / 2 + 10, 41], [w / 2 - 10, 41], [-w / 2 + 10, 34 + h - 8], [w / 2 - 10, 34 + h - 8]]) svg("circle", { cx: px, cy: py, r: 3.2, class: "mBibPin" }, g);
     const t = svg("text", { x: 0, y: 34 + 12 + (h - 12) / 2, "font-size": F.toFixed(1), class: "mBibNum", "text-anchor": "middle", "dominant-baseline": "central" }, g);
     if (n * CW * F0 > MAXT) { t.setAttribute("textLength", tw.toFixed(1)); t.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
-    t.textContent = this.bib; // never innerHTML
+    t.textContent = txt; // never innerHTML
     this.bibG = g; this.bibH = 34 + h;
     if (this.shown != null) this.draw(this.shown);
   };
@@ -112,10 +113,11 @@
     const C = this.course, p = C.pxAt(s);
     const pts = C.px.slice(0, p.i).concat([[p.x, p.y]]).map((q) => `${(+q[0]).toFixed(1)},${(+q[1]).toFixed(1)}`).join(" ");
     this.done.setAttribute("points", pts); this.doneHi.setAttribute("points", pts);
-    this.avatar.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
+    const k = this.opts.scale || 1; // opts.scale: bigger avatar on the small whole-course preview
+    this.avatar.setAttribute("transform", `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})${k !== 1 ? ` scale(${k})` : ""}`);
     if (this.bibG) { // keep the whole bib inside the map near the edges
-      const half = this.bibW / 2 + 4, dx = Math.max(half - p.x, Math.min(this.W - half - p.x, 0));
-      const dy = p.y + this.bibH + 6 > this.H ? -(this.bibH + 40) : 0; // bottom edge: hang the bib above instead
+      const half = (this.bibW / 2 + 4) * k, dx = Math.max(half - p.x, Math.min(this.W - half - p.x, 0)) / k;
+      const dy = p.y + (this.bibH + 6) * k > this.H ? -(this.bibH + 40) : 0; // bottom edge: hang the bib above instead
       this.bibG.setAttribute("transform", `translate(${dx.toFixed(1)},${dy})`);
     }
     this.shown = s; this.avatarXY = [p.x, p.y]; this.pxAlong = s; this.view();

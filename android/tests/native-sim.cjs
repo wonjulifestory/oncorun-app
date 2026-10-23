@@ -30,12 +30,12 @@ const dialogs = []; const res = []; const ok = (n, c, x = "") => (res.push(!!c),
   const st = await p.evaluate(() => ({ n: window.OncorunNative, cls: document.documentElement.className, bt: !!navigator.bluetooth, ic: document.getElementById("installCard") && getComputedStyle(document.getElementById("installCard")).display }));
   ok("android: adapter active (isNative=true, platform=android)", st.n.isNative && st.n.platform === "android", JSON.stringify(st.n));
   ok("android: 'install app' card hidden in native app", st.ic === "none" || st.ic === null);
-  await p.click('[data-mode="watch"]');
+  await p.click('#tabBar [data-tab="exercise"]'); await p.click('[data-mode="watch"]');
   ok("android: no Bluetooth heart-rate connect UI (watches don't auto-connect — user decision)", !(await p.$("#btConnect")) && !(await p.$("#btBox")));
   ok("android: watch notice '워치(애플워치·갤럭시 워치 등) 심박수는 자동으로 연결되지 않아요' shown", (await p.isVisible("#watchNotice")) && /워치\(애플워치·갤럭시 워치 등\) 심박수는 자동으로 연결되지 않아요/.test(await p.textContent("#watchNotice")));
   await p.fill("#age", "55");
   await p.screenshot({ path: path.join(OUT, "01-setup-watch-notice.png") });
-  await p.click('[data-course="walk"]'); await p.click("#startBtn");
+  await p.click('#tabBar [data-tab="setup"]'); await p.click('[data-course="walk"]'); await p.click("#startBtn");
   await p.waitForTimeout(16000);
   ok("android: Korean explanation shown before the Android 13 notification permission", dialogs.some((m) => /화면이 잠겨도 측정을 계속하려면/.test(m) && /어디에도 보내지 않아요/.test(m)), dialogs.join(" | "));
   { const lg = await L(); ok("android: location permission checked → notification permission → tracker foreground service started (after 시작 tap)",

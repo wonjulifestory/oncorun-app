@@ -66,23 +66,31 @@
     </ol>
   </section>
 
-  <h2 class="secTitle">코스</h2>
   <div class="tiles" role="radiogroup" aria-label="코스">
     <button class="tile" data-course="walk" role="radio" aria-checked="true">
       <svg class="tIcon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="26" cy="7" r="4.5"/><path d="M24 14l-6 4-3 9M24 14l4 11 7 4M24 14l-3 14-6 15M21 28l7 6 2 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="tName">걷기</span><span class="tKm">3.2km</span><span class="tSub">교내 순환</span></button>
+      <span class="tTxt"><span class="tName">걷기</span><span class="tKm">3.2km</span><span class="tSub">교내 순환</span></span></button>
     <button class="tile" data-course="run" role="radio" aria-checked="false">
       <svg class="tIcon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="31" cy="7" r="4.5"/><path d="M29 15l-9 3-5 7M29 15l-5 12 9 6 1 10M24 27l-6 8-9 1M29 15l5 8 8 1" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="tName">뛰기</span><span class="tKm">5km</span><span class="tSub">안산자락길</span></button>
+      <span class="tTxt"><span class="tName">뛰기</span><span class="tKm">5km</span><span class="tSub">안산자락길</span></span></button>
   </div>
 
   <div class="card mapCard" id="mapCard">
-    <div class="cardHead"><h3 class="mapTitle" id="courseTitle">걷기 3.2km 공식 코스</h3><span class="hint" aria-hidden="true">⤢ 크게</span></div>
+    <div class="cardHead"><h3 class="mapTitle" id="courseTitle">걷기 3.2km 공식 코스</h3><span class="headR"><span id="mapChip" class="chip">미리보기</span><span class="hint" aria-hidden="true">⤢ 크게</span></span></div>
     <div id="mapPreview" class="map preview" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
     <p class="courseSteps" id="courseSteps"></p>
     <button id="previewClose" class="btn primary mapClose" hidden>닫기</button>
   </div>
-  <div id="targetCard" class="card target"></div>
+  <button id="exSummary" class="card sumRow" type="button" aria-label="운동 설정 열기">
+    <span id="exSumText" class="sumText">목표 30~43분 · 📱 휴대폰만 · 배번 없음</span><span class="more" aria-hidden="true">›</span>
+  </button>
+  <button id="startBtn" class="btn primary huge">▶ 시작</button>
+  <p id="startNote" class="small center strong" hidden>측정 중이에요 · 끝내기는 측정 화면에서</p>
+</section>
+
+<!-- ============ 운동 설정 ============ -->
+<section id="exercise" class="screen" hidden aria-labelledby="exH">
+  <h2 class="pageTitle" id="exH">운동 설정</h2>
 
   <h2 class="secTitle">워치</h2>
   <div class="seg" role="radiogroup" aria-label="워치 여부">
@@ -119,8 +127,7 @@
     <span class="z-vigorous">고강도 · 몇 마디마다 숨</span>
     <span class="more" aria-hidden="true">›</span>
   </button>
-  <button id="startBtn" class="btn primary huge">▶ 시작</button>
-  <p id="startNote" class="small center strong" hidden>측정 중이에요 · 끝내기는 측정 화면에서</p>
+  <div id="targetCard" class="card target"></div>
 </section>
 
 <!-- ============ 기록 ============ -->
@@ -240,6 +247,7 @@
 
 <nav id="tabBar" class="tabBar" aria-label="메뉴">
   <button class="tab" type="button" data-tab="setup" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>홈</span></button>
+  <button class="tab" type="button" data-tab="exercise"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><circle cx="14" cy="4.5" r="2"/><path d="M13 8l-4 2-2 4M13 8l-1.5 6 4 3 .5 4.5M11.5 14L9 18l-4 .5M13 8l2.5 3.5 3.5.5"/></svg><span>운동 설정</span></button>
   <button class="tab" type="button" data-tab="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg><span>기록</span></button>
   <button class="tab" type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>설정</span></button>
 </nav>

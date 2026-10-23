@@ -34,7 +34,7 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   ok("setup course preview drawn (walk)", await p.evaluate(() => !!document.querySelector("#mapPreview svg polyline.mRoute") && /걷기/.test(document.querySelector("#mapPreview svg").getAttribute("aria-label"))));
   await p.locator("#mapPreview").scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollTo(0, document.querySelector("[data-course]").getBoundingClientRect().top + scrollY - 70));
   await p.screenshot({ path: SHOT + "09-setup-course-preview-walk.png" }); await p.evaluate(() => window.scrollTo(0, 0));
-  ok("talk-test chip above 시작 button (full card in the 도움말 sheet)", await p.evaluate(() => { const m = document.querySelector(".talkMini"), s = startBtn; return !!m && !!(m.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING) && /중강도/.test(m.textContent) && !!document.querySelector("#helpSheet section.talk"); }));
+  ok("v20: 운동 설정 tab holds the talk-test card (full card in the 도움말 sheet)", await p.evaluate(() => !!document.querySelector("#exercise .talkMini") && !!document.querySelector("#helpSheet section.talk") && /중강도/.test(document.querySelector("#exercise .talkMini").textContent)));
   await p.click('#tabBar [data-tab="settings"]');
   const a11y = await p.evaluate(() => { const h = (q) => [...document.querySelectorAll(q)].filter((n) => n.offsetParent).map((n) => Math.round(n.getBoundingClientRect().height));
     const rgb = getComputedStyle(document.querySelector(".top")).backgroundColor.match(/\d+/g).map(Number), L = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -56,8 +56,15 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
     await p.click("#helpBtn");
     ok("v19: '?' opens the 도움말 bottom sheet (dialog) with talk test / 화면 꺼짐 / 설치 / FAQ", await p.isVisible("#helpSheet") && (await p.getAttribute("#helpPanel", "role")) === "dialog" && await p.isVisible("#help-talk") && /화면이 꺼지면/.test(await p.textContent("#helpBody")) && /홈 화면에 추가/.test(await p.textContent("#helpBody")));
     await p.keyboard.press("Escape"); ok("v19: Escape closes the help sheet", !(await p.isVisible("#helpSheet")));
-    await p.click(".talkMini"); ok("v19: talk-test chip → help sheet at the talk section", await p.isVisible("#helpSheet") && await p.evaluate(() => { const b = helpBody.getBoundingClientRect(), t = document.getElementById("help-talk").getBoundingClientRect(); return t.top >= b.top - 2 && t.top < b.top + 60; }));
+    await p.click('#tabBar [data-tab="exercise"]'); await p.click(".talkMini"); ok("v19: talk-test chip → help sheet at the talk section", await p.isVisible("#helpSheet") && await p.evaluate(() => { const b = helpBody.getBoundingClientRect(), t = document.getElementById("help-talk").getBoundingClientRect(); return t.top >= b.top - 2 && t.top < b.top + 60; }));
     ok("v19: back closes the help sheet first", await p.evaluate(() => __oncorun.backAction() === true && helpSheet.hidden));
+    await p.click('#tabBar [data-tab="setup"]');
+    const v20 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll("#tabBar .tab")].map((t) => t.textContent.trim()), home: ["androidGuide", "iosGuide", "mapCard", "exSummary", "startBtn"].every((id) => !!document.querySelector("#setup #" + id)),
+      ex: ["watchPanel", "age", "weight", "bib", "useGps", "targetCard"].every((id) => !!document.querySelector("#exercise #" + id)) && !!document.querySelector('#exercise [data-mode="watch"]'), sum: exSumText.textContent,
+      fold: startBtn.getBoundingClientRect().bottom <= tabBar.getBoundingClientRect().top }));
+    ok("v20: 4 tabs 홈 / 운동 설정 / 기록 / 설정; home = tiles · map · summary row · ▶ 시작 (above the tab bar, no scrolling); watch/profile/GPS/target live in 운동 설정", v20.tabs.join("|") === "홈|운동 설정|기록|설정" && v20.home && v20.ex && v20.fold && /목표 30~43분 · 📱 휴대폰만 · 배번 없음/.test(v20.sum), JSON.stringify(v20));
+    await p.click("#exSummary"); ok("v20: summary row '목표 … ›' opens 운동 설정", await p.isVisible("#exercise") && !(await p.isVisible("#setup")) && (await p.getAttribute('#tabBar [data-tab="exercise"]', "aria-current")) === "page");
+    ok("v20: back from 운동 설정 → 홈", await p.evaluate(() => __oncorun.backAction() === true && !setup.hidden));
   }
   await p.evaluate(() => { const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({}); window.dispatchEvent(e); });
   ok("desktop: beforeinstallprompt → '앱 설치' bar", await p.isVisible("#installBar"));
@@ -69,16 +76,17 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p.click('[data-course="walk"]');
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + "01-main-nowatch.png" });
 
-  ok("no 배번 → preview has no bib and no avatar", await p.evaluate(() => !document.querySelector("#mapPreview .mBib") && document.querySelector("#mapPreview .mAvatar").getAttribute("visibility") === "hidden"));
+  ok("no 배번 → preview avatar wears a grey '배번' placeholder bib, card chip '미리보기'", await p.evaluate(() => { const a = document.querySelector("#mapPreview .mAvatar"), g = a.querySelector(".mBib.ph .mBibNum"); return a.getAttribute("visibility") === "visible" && !!g && g.textContent === "배번" && !a.classList.contains("hasBib") && mapChip.textContent === "미리보기"; }));
   // ---- 등록번호(배번): optional, validated, saved locally
-  await p.locator("#bib").scrollIntoViewIfNeeded();
+  await p.click('#tabBar [data-tab="exercise"]'); await p.locator("#bib").scrollIntoViewIfNeeded();
   await p.fill("#bib", "12@34"); ok("bib: invalid characters → Korean error, not saved", await p.isVisible("#bibErr") && !(await p.evaluate(() => (JSON.parse(localStorage.getItem("oncorun.prefs.v1") || "{}").bib || ""))));
   await p.fill("#bib", " 1234 "); ok("bib: ' 1234 ' trimmed → saved as 1234 in oncorun.prefs.v1", !(await p.isVisible("#bibErr")) && await p.evaluate(() => JSON.parse(localStorage.getItem("oncorun.prefs.v1")).bib === "1234"));
   ok("bib: input ≥44px tall, numeric keypad, max 12", await p.evaluate(() => { const b = document.getElementById("bib"); return b.getBoundingClientRect().height >= 44 && b.inputMode === "numeric" && b.maxLength === 12; }));
-  ok("배번 entered → bib avatar waits at START on the preview", await p.evaluate(() => { const a = document.querySelector("#mapPreview .mAvatar"), t = a.querySelector(".mBib .mBibNum"); return a.getAttribute("visibility") === "visible" && !!t && t.textContent === "1234" && a.classList.contains("hasBib"); }));
+  ok("배번 entered → the preview avatar wears my bib (1234)", await p.evaluate(() => { const a = document.querySelector("#mapPreview .mAvatar"), t = a.querySelector(".mBib .mBibNum"); return a.getAttribute("visibility") === "visible" && !!t && t.textContent === "1234" && a.classList.contains("hasBib"); }));
+  ok("v20: 배번 typed in 운동 설정 → home summary row says '배번 1234'", /배번 1234/.test(await p.textContent("#exSumText")));
   await p.reload(); await p.waitForLoadState("networkidle"); ok("bib persists after reload (editable)", (await p.inputValue("#bib")) === "1234");
-  await p.evaluate(() => window.scrollTo(0, document.getElementById("bib").getBoundingClientRect().top + scrollY - 200)); await p.screenshot({ path: SHOT + "17-setup-bib.png" });
-  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.click('#tabBar [data-tab="exercise"]'); await p.evaluate(() => window.scrollTo(0, document.getElementById("bib").getBoundingClientRect().top + scrollY - 200)); await p.screenshot({ path: SHOT + "17-setup-bib.png" });
+  await p.click('#tabBar [data-tab="setup"]'); await p.evaluate(() => window.scrollTo(0, 0));
 
   // ---- 워치 없음 · 걷기: move along the walk route
   let D = 0; const move = async (key, secs, kmh, stepS = 2) => { for (let t = 0; t < secs; t += stepS) { D += kmh / 3.6 * stepS; const [la, lo] = along(key, D);
@@ -137,10 +145,10 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p.screenshot({ path: SHOT + "03-summary-walk.png" });
 
   // ---- 워치 있음 · 달리기: run to near the turnaround
-  await p.click("#againBtn"); await p.click('[data-mode="watch"]'); await p.click('[data-course="run"]');
+  await p.click("#againBtn"); await p.click('[data-course="run"]'); await p.click('#tabBar [data-tab="exercise"]'); await p.click('[data-mode="watch"]');
   await p.fill("#age", "55"); await p.fill("#weight", "60");
   ok("HR range from age", /최대 심박수 약 165 · 중강도 106~125/.test(await p.textContent("#hrRange")));
-  await p.screenshot({ path: SHOT + "04-setup-watch-run.png", fullPage: true });
+  await p.screenshot({ path: SHOT + "04-setup-watch-run.png", fullPage: true }); await p.click('#tabBar [data-tab="setup"]');
   await ctx.setGeolocation({ latitude: COURSES.run.path[0][0], longitude: COURSES.run.path[0][1], accuracy: 8 });
   await p.click("#startBtn"); D = 0;
   const turnAlong = (() => { const P = COURSES.run.path, t = COURSES.run.turn; let acc = 0, best = [1e9, 0]; for (let i = 0; i < P.length; i++) { if (i) acc += hav(P[i - 1], P[i]); const d = hav(P[i], t); if (d < best[0]) best = [d, acc]; } return best[1]; })();
@@ -198,7 +206,7 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   await p2b.click('[data-course="run"]'); await p2b.click("#startBtn"); await p2b.clock.runFor(10 * 60 * 1000); await p2b.click("#finishBtn"); await p2b.clock.runFor(300);
   ok("run 5km in 10 min (30 km/h > 25) → too short, not counted", /기록이 너무 짧아요/.test(await p2b.textContent("#sumZone")) && await p2b.evaluate(() => !(JSON.parse(localStorage.getItem("oncorun.history.v1") || "[]")).length));
   // HR keeps only a running average (no per-reading list) in the active-session store
-  await p2b.click("#againBtn"); await p2b.click('[data-mode="watch"]'); await p2b.click("#startBtn"); await p2b.clock.runFor(2000);
+  await p2b.click("#againBtn"); await p2b.click('#tabBar [data-tab="exercise"]'); await p2b.click('[data-mode="watch"]'); await p2b.click('#tabBar [data-tab="setup"]'); await p2b.click("#startBtn"); await p2b.clock.runFor(2000);
   for (const v of [120, 130, 140]) { await p2b.fill("#hrManual", String(v)); await p2b.click("#hrSave"); await p2b.clock.runFor(5000); }
   const act = await p2b.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /active/.test(k)))));
   ok("HR stored as running average only (sum/n, no sample list)", act.hrN === 3 && act.hrSum === 390 && !("hrSamples" in act) && !/\[1[234]0/.test(JSON.stringify(act)), JSON.stringify({ hrSum: act.hrSum, hrN: act.hrN }));
@@ -212,7 +220,7 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
       window.__wake = 0; window.__wakeRel = 0; const wl = { request: async () => { window.__wake++; const s = { released: false, type: "screen", addEventListener() {}, release: async () => { if (!s.released) { s.released = true; window.__wakeRel++; } } }; return s; } }; Object.defineProperty(navigator, "wakeLock", { value: wl, configurable: true }); });
     const p8 = await c8.newPage(); watch(p8); const dlg = []; p8.on("dialog", (d) => dlg.push(d.message()));
     await p8.clock.install({ time: new Date("2026-11-07T10:25:00+09:00") }); await p8.goto(BASE); await p8.waitForLoadState("networkidle");
-    await p8.fill("#bib", "1234"); await p8.click('[data-course="walk"]');
+    await p8.click('#tabBar [data-tab="exercise"]'); await p8.fill("#bib", "1234"); await p8.click('#tabBar [data-tab="setup"]'); await p8.click('[data-course="walk"]');
     const hdr = await p8.evaluate(() => ({ title: document.title, h1: document.querySelector(".top h1").textContent, apple: document.querySelector('meta[name="apple-mobile-web-app-title"]').content }));
     ok("new name '온코런 2026' in <title>, header and iOS home-screen title", hdr.title === "온코런 2026" && hdr.h1 === "온코런 2026" && hdr.apple === "온코런 2026", JSON.stringify(hdr));
     await p8.screenshot({ path: SHOT + "35-new-name.png" });
@@ -233,12 +241,21 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
     ok("measuring → ← 이전 goes home with NO popup; session, GPS watch keep running", hm.home && !hm.live && !hm.sheet && hm.run && hm.gid != null && hm.watches === 1, JSON.stringify(hm));
     ok("home shows '● 측정 중' banner on top: #00215D, white text, pulsing dot, ≥48px, course + live time + distance", hm.banner && hm.h >= 48 && hm.top < 130 && hm.bg === "rgb(0, 33, 93)" && hm.fg === "rgb(255, 255, 255)" && hm.anim === "rbPulse" && /걷기 3\.2km/.test(hm.course) && /^01:3\d$/.test(hm.time) && /^\d+\.\dkm$/.test(hm.dist), JSON.stringify(hm));
     ok("while measuring: start button → '측정 중인 코스로 돌아가기' + note (no second session); away saved", /측정 중인 코스로 돌아가기/.test(hm.start) && hm.note && hm.away === true);
+    await p8.clock.runFor(2000);
+    { const mir = await p8.evaluate(() => { const tr = (sel) => (/translate\(([\d.]+),([\d.]+)\)/.exec(document.querySelector(sel).getAttribute("transform") || "") || []).slice(1).map(Number);
+        return { chip: mapChip.textContent, live: mapChip.classList.contains("live"), demo: document.querySelector("#mapPreview svg").classList.contains("mDemo"), h: tr("#mapPreview .mAvatar"), l: tr("#mapLive .mAvatar") }; });
+      ok("while measuring, the home course card shows my REAL position (same spot as the live map), chip '● 내 위치', no demo loop", mir.live && /내 위치/.test(mir.chip) && !mir.demo && mir.h.length === 2 && Math.hypot(mir.h[0] - mir.l[0], mir.h[1] - mir.l[1]) < 3, JSON.stringify(mir)); }
     const d1 = await p8.evaluate(() => [__oncorun.G.dist, __oncorun.M.prev]); await mv(20);
     const bg = await p8.evaluate(() => ({ e: __oncorun.elapsed(), dist: __oncorun.G.dist, prev: __oncorun.M.prev, time: rbTime.textContent, km: rbDist.textContent, live: !live.hidden }));
     ok("on home: timer, GPS distance, course progress (avatar) all keep going; banner updates", !bg.live && bg.e > t0 + 20 && bg.dist > d1[0] + 20 && bg.prev > d1[1] + 20 && bg.time !== hm.time, JSON.stringify({ d1, bg }));
     await p8.evaluate(() => window.scrollTo(0, 600)); await p8.clock.runFor(200);
     ok("banner stays at the top (right under the sticky app bar) while scrolling home", await p8.evaluate(() => { const b = runBanner.getBoundingClientRect(), h = document.querySelector(".top").getBoundingClientRect(); return Math.abs(h.top) < 2 && Math.abs(b.top - h.bottom) < 2 && b.bottom < 160; }));
     await p8.evaluate(() => window.scrollTo(0, 0));
+    { await p8.click('#tabBar [data-tab="exercise"]'); const e0 = await p8.evaluate(() => __oncorun.G.dist); await mv(10);
+      const ex = await p8.evaluate(() => ({ tab: !exercise.hidden, banner: !runBanner.hidden && runBanner.getBoundingClientRect().height >= 48, run: __oncorun.S.running, gid: __oncorun.G.id, dist: __oncorun.G.dist, time: rbTime.textContent }));
+      ok("v20: switching to 운동 설정 while measuring → banner still on top, measurement keeps going", ex.tab && ex.banner && ex.run && ex.gid != null && ex.dist > e0 + 5, JSON.stringify({ e0, ex }));
+      await p8.click('#tabBar [data-tab="records"]'); ok("v20: 기록 tab while measuring → banner still shown, session running", await p8.evaluate(() => !records.hidden && !runBanner.hidden && __oncorun.S.running));
+      ok("v20: back from a tab while measuring → 홈 (session untouched)", await p8.evaluate(() => __oncorun.backAction() === true && !setup.hidden && __oncorun.S.running)); }
     await p8.screenshot({ path: SHOT + "46-home-measuring-banner.png" });
     ok("Android back hook on home while measuring → false (app is minimized, not closed); session untouched", await p8.evaluate(() => __oncorun.backAction() === false && __oncorun.S.running && !setup.hidden));
     await p8.click("#startBtn"); await p8.clock.runFor(300);
@@ -334,7 +351,7 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
   ok("prefers-reduced-motion: avatar moves instantly (no animation)", await p3.evaluate(() => { const d = document.createElement("div"); document.body.append(d); const m = new OncoMap.CourseMap(d, new OncoMap.Course(ONCORUN_COURSES.walk), { act: "walk", bib: "1234" }); m.setProgress(0); m.setProgress(900); return Math.abs(m.pxAlong - m.targetPx) < 0.5; }));
   // stored HTML-like bib in prefs is dropped by validation → plain avatar, never injected
   await p3.evaluate(() => localStorage.setItem("oncorun.prefs.v1", JSON.stringify({ bib: '<svg onload="window.__pwn3=1">' }))); await p3.reload(); await p3.waitForTimeout(300);
-  ok("tampered stored bib → ignored (no bib, no script)", await p3.evaluate(() => !document.querySelector(".mBib") && !window.__pwn3) && (await p3.inputValue("#bib")) === "");
+  ok("tampered stored bib → ignored (only the grey '배번' placeholder, no script)", await p3.evaluate(() => !document.querySelector(".mBib:not(.ph)") && [...document.querySelectorAll(".mBib .mBibNum")].every((t) => t.textContent === "배번") && !window.__pwn3) && (await p3.inputValue("#bib")) === "");
 
   // ---- Android native app (Capacitor WebView UA "; wv" + OncorunNative flag): no browser banners
   const c6 = await b.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "ko-KR",
@@ -357,10 +374,10 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
     await pc.evaluate(() => { const d = Date.now(); localStorage.setItem("oncorun.history.v1", JSON.stringify([{ date: d - 864e5, label: "걷기 3.2km", seconds: 2400, zone: "moderate", modEq: 40, bib: "1234" }, { date: d - 2 * 864e5, label: "뛰기 5km", seconds: 2100, zone: "vigorous", modEq: 70 }])); sessionStorage.setItem("oncorun.iosGuideClosed", "1"); });
     await pc.reload(); await pc.clock.runFor(500);
     await pc.screenshot({ path: SHOT + "50-clean-home.png" });
-    await pc.click('[data-mode="watch"]'); await pc.fill("#age", "55"); await pc.fill("#bib", "1234");
+    await pc.click('#tabBar [data-tab="exercise"]'); await pc.click('[data-mode="watch"]'); await pc.fill("#age", "55"); await pc.fill("#bib", "1234");
     await pc.locator(".seg").evaluate((n) => window.scrollTo(0, n.getBoundingClientRect().top + scrollY - 150)); await pc.screenshot({ path: SHOT + "51-clean-setup.png" });
     ok("v19 setup: segmented 워치 control + compact profile row (나이·몸무게·배번 side by side)", await pc.evaluate(() => { const r = ["age", "weight", "bib"].map((i) => document.getElementById(i).getBoundingClientRect()); return Math.abs(r[0].top - r[1].top) < 2 && Math.abs(r[1].top - r[2].top) < 2 && document.querySelector('[data-mode="watch"]').getAttribute("aria-checked") === "true"; }));
-    await pc.click('[data-mode="nowatch"]'); await pc.evaluate(() => window.scrollTo(0, 0));
+    await pc.click('[data-mode="nowatch"]'); await pc.click('#tabBar [data-tab="setup"]'); await pc.evaluate(() => window.scrollTo(0, 0));
     await pc.click('#tabBar [data-tab="records"]'); await pc.clock.runFor(400); await pc.screenshot({ path: SHOT + "53-clean-records.png" });
     await pc.click('#tabBar [data-tab="setup"]'); await pc.click("#helpBtn"); await pc.clock.runFor(400); await pc.screenshot({ path: SHOT + "54-clean-help-sheet.png" }); await pc.click("#helpClose");
     await pc.click("#startBtn"); let Dc = 0;
@@ -430,9 +447,26 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
       // Playwright's WebKit screenshot injects a <style> (caret hiding) that our strict CSP refuses — a test-tool artifact, not an app error
       if (eng === "iPhone WebKit") q.on("console", (m) => { const t = m.text(); if (m.type() === "error" && /^Refused to apply a stylesheet/.test(t)) { const i = errs.lastIndexOf(t); if (i >= 0) errs.splice(i, 1); } });
       await q.goto(BASE); await q.waitForLoadState("networkidle");
+      { // v20: home course card — bib avatar preview loop (rAF), follows the selected course, pauses off-screen, static with reduced motion
+        const av = (qq = q) => qq.evaluate(() => { const a = document.querySelector("#mapPreview .mAvatar"), m = /translate\(([\d.]+),([\d.]+)\)/.exec(a.getAttribute("transform") || ""), st = document.querySelector("#mapPreview .mRoute").getAttribute("points").split(" ")[0].split(",").map(Number);
+          return { v: a.getAttribute("visibility"), x: m ? +m[1] : -1, y: m ? +m[2] : -1, sx: st[0], sy: st[1], bib: (a.querySelector(".mBibNum") || {}).textContent || "", chip: mapChip.textContent, lbl: document.querySelector("#mapPreview svg").getAttribute("aria-label"), icon: a.querySelector("image").getAttribute("href") }; });
+        const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), fromStart = (a) => Math.hypot(a.x - a.sx, a.y - a.sy);
+        await q.locator("#mapPreview").scrollIntoViewIfNeeded();
+        const a1 = await av(); await q.waitForTimeout(1200); const a2 = await av();
+        ok(`[${eng}] home: bib avatar ('배번' placeholder) on the course card moves along the course over time; chip '미리보기'`, a1.v === "visible" && a1.bib === "배번" && a1.chip === "미리보기" && /걷기/.test(a1.lbl) && dist(a1, a2) > 20, JSON.stringify({ a1, a2 }));
+        await q.click('[data-course="run"]'); const r1 = await av(); await q.waitForTimeout(1000); const r2 = await av();
+        ok(`[${eng}] switch to 뛰기 5km → avatar instantly on the run course (runner icon), restarts at START, keeps moving`, /뛰기/.test(r1.lbl) && /avatar-run/.test(r1.icon) && fromStart(r1) < 150 && dist(r1, r2) > 15, JSON.stringify({ r1, r2 }));
+        await q.click('#tabBar [data-tab="records"]'); const o1 = await av(); await q.waitForTimeout(700); const o2 = await av();
+        await q.click('#tabBar [data-tab="setup"]'); await q.locator("#mapPreview").scrollIntoViewIfNeeded(); await q.waitForTimeout(700); const o3 = await av();
+        ok(`[${eng}] preview loop pauses when the card is off-screen (기록 tab) and resumes on 홈`, dist(o1, o2) < 0.5 && dist(o2, o3) > 10, JSON.stringify({ o1, o2, o3 }));
+        await q.click('[data-course="walk"]');
+        const cr = await br.newContext({ ...o, isMobile: true, locale: "ko-KR", reducedMotion: "reduce" }); const qr = await cr.newPage(); watch(qr);
+        await qr.goto(BASE); await qr.waitForLoadState("networkidle"); await qr.locator("#mapPreview").scrollIntoViewIfNeeded(); const s1 = await av(qr); await qr.waitForTimeout(1200); const s2 = await av(qr);
+        ok(`[${eng}] reduced motion → avatar stands still at START (no loop)`, s1.v === "visible" && dist(s1, s2) < 0.5 && fromStart(s1) < 1, JSON.stringify({ s1, s2 }));
+        await cr.close(); }
       const typeIn = async (sel, txt) => { await q.click(sel); await q.press(sel, "End"); await q.keyboard.type(txt, { delay: 60 }); };
       const pref = () => q.evaluate(() => JSON.parse(localStorage.getItem("oncorun.prefs.v1") || "{}"));
-      await q.click('[data-mode="watch"]');
+      await q.click('#tabBar [data-tab="exercise"]'); await q.click('[data-mode="watch"]');
       { const wn = await q.evaluate(() => { const n = document.getElementById("watchNotice"); return { vis: !!n && !!n.offsetParent, t: n ? n.textContent.replace(/\s+/g, " ") : "", first: !!n && n.parentElement.id === "watchPanel" && n.parentElement.firstElementChild === n,
           faq: document.getElementById("faqCard").textContent.replace(/\s+/g, " ") }; });
         ok(`[${eng}] watch mode: '워치(애플워치·갤럭시 워치 등) 심박수는 자동으로 연결되지 않아요. 워치에 보이는 심박수를 직접 입력하거나 말하기 테스트를 써 주세요.' shown first; FAQ says the same`,
@@ -446,13 +480,13 @@ const UA_KAKAO_IOS = UA_IOS + " KAKAOTALK 10.8.5";
       ok(`[${eng}] 나이 typed digit by digit: '5' stays, then '55' → saved, 심박 구간 shown`, a1 === "5" && a2 === "55" && (await pref()).age === 55 && /최대 심박수 약 165/.test(await q.textContent("#hrRange")), JSON.stringify([a1, a2]));
       if (eng === "iPhone WebKit") { await q.evaluate(() => age.scrollIntoView({ block: "center" })); await q.screenshot({ path: SHOT + "42-age-fixed.png" }); }
       await q.fill("#age", ""); await typeIn("#age", "4a５"); ok(`[${eng}] 나이: letters dropped, full-width digits accepted → '45'`, (await q.inputValue("#age")) === "45" && (await pref()).age === 45);
-      await q.fill("#age", ""); await typeIn("#age", "7"); await q.click('[data-course="run"]');
+      await q.fill("#age", ""); await typeIn("#age", "7"); await q.click('[data-mode="watch"]');
       const half = { v: await q.inputValue("#age"), err: await q.isVisible("#ageErr"), saved: (await pref()).age };
       ok(`[${eng}] half-typed '7' survives a tap elsewhere; out-of-range message only after leaving the field; not used`, half.v === "7" && half.err && half.saved == null, JSON.stringify(half));
       await typeIn("#age", "0"); ok(`[${eng}] finish typing → '70', message gone, saved`, (await q.inputValue("#age")) === "70" && !(await q.isVisible("#ageErr")) && (await pref()).age === 70);
-      await typeIn("#weight", "6"); await q.click('[data-course="walk"]'); const w1 = await q.inputValue("#weight");
+      await typeIn("#weight", "6"); await q.click('[data-mode="watch"]'); const w1 = await q.inputValue("#weight");
       await typeIn("#weight", "2,5"); const w2 = await q.inputValue("#weight");
-      ok(`[${eng}] 몸무게: '6' survives a course tap, then '62,5' → 62.5 saved`, w1 === "6" && w2 === "62.5" && (await pref()).weight === 62.5, JSON.stringify([w1, w2]));
+      ok(`[${eng}] 몸무게: '6' survives a tap elsewhere (re-render), then '62,5' → 62.5 saved`, w1 === "6" && w2 === "62.5" && (await pref()).weight === 62.5, JSON.stringify([w1, w2]));
       await q.reload(); await q.waitForLoadState("networkidle");
       ok(`[${eng}] 나이·몸무게 kept on this phone after reload`, (await q.inputValue("#age")) === "70" && (await q.inputValue("#weight")) === "62.5");
       await q.click("#startBtn"); await q.waitForTimeout(800);
