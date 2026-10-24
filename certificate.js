@@ -19,6 +19,9 @@
     return img;
   });
   const status = text => { $("certificateStatus").textContent = text; };
+  function syncExportButtons() {
+    $("certificateDownload").disabled=$("certificateShare").disabled=busy || !record || !!record.preview;
+  }
   function portraitLayout() {
     const hasPortrait = !!(stream || photo);
     $("certificatePortrait").hidden = !hasPortrait;
@@ -127,7 +130,7 @@
     return c;
   }
   async function exportCertificate(share) {
-    if (!record || record.completed===false || busy) return;
+    if (!record || record.preview || record.completed===false || busy) return;
     busy=true; $("certificateDownload").disabled=$("certificateShare").disabled=true;
     try {
       captureCurrentFrame();
@@ -147,7 +150,7 @@
         status("PNG 다운로드를 요청했어요. 휴대폰에서는 다운로드한 이미지를 열어 사진으로 저장할 수 있어요.");
       }
     } catch(error) {status(error.name==="AbortError"?"공유를 취소했어요.":error.message||"저장하지 못했어요. 다시 시도해 주세요.");}
-    finally {busy=false;$("certificateDownload").disabled=$("certificateShare").disabled=false;}
+    finally {busy=false;syncExportButtons();}
   }
   function show(rec) {
     clearPhoto(); record=rec; $("certificatePanel").hidden=rec.completed===false;
@@ -165,7 +168,17 @@
     $("certificateBib").textContent=rec.bib?`배번 ${rec.bib}`:isParticipant?"PARTICIPANT":"FINISHER";$("certificateNotice").textContent=notice;
     $("certificateDownload").textContent=isParticipant?"기념 이미지 다운로드":"증명서 다운로드";
     $("certificateCameraHelp").textContent=`셀카는 선택이에요. 사진칸에 전면 카메라가 켜지고, 다운로드·공유 순간의 모습을 넣어요. ${isParticipant?"표시된 날짜":"완주 날짜"} 당일만 가능하며 기기 시간을 기준으로 확인해요.`;
-    status("");
+    $("certificatePreview").hidden=!rec.preview;
+    if(rec.preview) {
+      $("certificateTime").textContent="--:--";$("certificateKm").textContent="– km";$("certificatePace").textContent="– /km";
+      $("certificateDate").textContent="완주 날짜가 표시돼요";
+      $("certificateWish").textContent="완주 후 나의 기록으로 채워질 기념장이에요.";
+      $("certificateConfirmation").textContent="디자인 미리보기 · 완주 기록 없음";
+      $("certificateCameraHelp").textContent="이름과 실시간 셀카로 미리 꾸며 볼 수 있어요. 사진 없이 이름만 크게 표시할 수도 있어요.";
+      $("certificateDownload").textContent="완주 후 다운로드";
+    }
+    syncExportButtons();
+    status(rec.preview?"완주 기록을 저장하면 다운로드·공유할 수 있어요.":"");
   }
   $("certificateCamera").addEventListener("click",startCamera);
   $("certificateStopCamera").addEventListener("click",()=>{stopCamera();status("카메라를 종료했어요.");});

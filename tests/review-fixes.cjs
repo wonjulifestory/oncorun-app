@@ -622,7 +622,13 @@ async function main() {
         assert.equal(await p.textContent('#certificateTitle'),'참가 기념 이미지');
         assert.equal(await p.isVisible('#certificateStats'),false);
         await p.click('#photoFinisher');
-        assert(await p.isVisible('#photoFinishEmpty')); assert.equal(await p.isVisible('#certificatePanel'),false);
+        assert(await p.isVisible('#photoFinishEmpty')); assert(await p.isVisible('#certificatePanel'));
+        assert(await p.isVisible('#certificatePreview'));assert.equal(await p.textContent('#certificateTitle'),'완주 기념 증명서');
+        assert.equal(await p.textContent('#certificateTime'),'--:--');
+        assert(await p.isDisabled('#certificateDownload'));assert(await p.isDisabled('#certificateShare'));
+        await p.fill('#certificateName','미리보기 참가자');assert.equal(await p.textContent('#certificatePerson'),'미리보기 참가자');
+        assert.equal(await p.evaluate(()=>localStorage.getItem('oncorun.history.v1')),null);
+        if(process.env.QA_DIR) await p.screenshot({path:path.join(process.env.QA_DIR,'finisher-preview-320.png'),fullPage:true});
         await p.click('#photoParticipation'); await p.fill('#certificateName','기념 참가자');
         await p.evaluate(()=>{window.drawnLogos=[];const original=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(img,...args){if(img.src?.includes('organizer-'))drawnLogos.push(img.src);return original.call(this,img,...args);};});
         assert.equal(await p.isVisible('#certificatePortrait'),false);
@@ -649,6 +655,7 @@ async function main() {
         assert.equal(await p.textContent('#summaryCertificateSlot #certificateTitle'),'완주 기념 증명서');
         await p.click('#sumBack');await p.click('#tabBar [data-tab="photos"]');await p.click('#photoFinisher');
         assert.equal(await p.locator('#photoFinishRecord option').count(),1);assert(await p.isVisible('#certificateStats'));
+        assert.equal(await p.isVisible('#certificatePreview'),false);assert.equal(await p.isDisabled('#certificateDownload'),false);
         assert.equal(await p.textContent('#certificateName'),'');
         const finish=p.waitForEvent('download');await p.click('#certificateDownload');assert.match((await finish).suggestedFilename(),/완주기념/);
         await p.click('#photoParticipation');assert.equal(await p.isVisible('#certificateStats'),false);

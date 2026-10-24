@@ -444,7 +444,10 @@
       $(id).setAttribute("aria-pressed", String(selected)); $(id).className = `btn ${selected ? "primary" : "secondary"}`;
     }
     $("photoCertificateSlot").append($("certificatePanel"));
-    if (finisher) { const rec = photoRecords[Number($("photoFinishRecord").value)]; if (rec) window.OncoCertificate.show(rec); }
+    if (finisher) {
+      const rec = photoRecords[Number($("photoFinishRecord").value)];
+      window.OncoCertificate.show(rec || { preview: true, date: Date.now(), label: "완주 코스가 표시돼요" });
+    }
     else window.OncoCertificate.show({ kind: "participation", date: Date.now(), label: "제2회 온코런", bib: prefs.bib });
   }
   function renderPhotos() {
@@ -452,6 +455,7 @@
     clear($("photoFinishRecord"));
     photoRecords.forEach((h, i) => $("photoFinishRecord").append(el("option", { value: String(i) }, `${new Date(h.date).toLocaleDateString("ko-KR")} · ${h.label} · ${fmtTime(h.seconds)}`)));
     $("photoFinishRecord").disabled = !photoRecords.length;
+    $("photoFinishRecord").closest("label").hidden = !photoRecords.length;
     $("photoFinishEmpty").hidden = !!photoRecords.length;
     selectPhotoMode(false);
   }
