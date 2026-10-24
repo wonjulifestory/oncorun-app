@@ -24,8 +24,15 @@ GitHub 저장소 Settings → Secrets and variables → Actions에 다음 reposi
 개인 Wrangler OAuth 토큰은 만료되므로 CI 시크릿으로 복사하지 않는다.
 공식 절차: https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/
 
-2026-10-25 준비 상태: 워크플로와 공개 파일 패키징 검증을 준비했다.
-Cloudflare 로그인 및 위 시크릿 등록, 첫 원격 배포 성공 확인이 남아 있다.
+2026-10-25 연결 완료: 전용 계정 토큰 `oncorun-github-actions`를 발급하고
+위 두 시크릿을 등록했다. 토큰은 이 계정의 Pages Write 권한만 가지며 만료일은 없다.
+토큰 값은 소스나 작업 문서에 저장하지 않는다.
+
+첫 자동 배포 커밋은 `827247f`이며 전체 단계가 성공했다.
+실행 기록: https://github.com/wonjulifestory/oncorun-app/actions/runs/40107989344
+운영 서버의 index.html, app.js, sw.js, config.js, QR 이미지가 해당 커밋과
+바이트 단위로 일치함을 확인했다. QR 버튼 추가 커밋 `269c939`도 포함한다.
+문서만 정리하는 커밋에는 `[skip ci]`를 사용해 중복 배포를 생략할 수 있다.
 
 ## 검증 및 업로드 범위
 
