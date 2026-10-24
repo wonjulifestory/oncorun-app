@@ -47,6 +47,37 @@
     for (let i = 1; i < A.length; i++) if (along <= A[i][0]) { const a = A[i - 1], b = A[i]; return a[1] + (b[1] - a[1]) * (along - a[0]) / ((b[0] - a[0]) || 1); }
     return this.plen;
   };
+  // Landmarks on the supplied illustration, in course order. Existing named trace points are
+  // reused; fountain = adjacent outbound path, walk memorial = nearby north-return path.
+  // These are planning estimates, NOT surveyed checkpoint coordinates or arrival geofences.
+  const POST_PIXELS = {
+    walk: [null, [545, 1380], [578, 1054], [504, 847], [250, 1038], [298, 1344], null],
+    run: [null, [545, 1380], [578, 1051], [591, 318], [560, 53], [503, 648], [461, 904], [420, 1032], [298, 1344], null]
+  };
+  Course.prototype.postDistances = function (key) {
+    let previous = 0;
+    return (this.c.steps || []).map((name, index, steps) => {
+      if (index === 0) return { name, km: 0 };
+      if (index === steps.length - 1) return { name, km: this.c.km };
+      const q = POST_PIXELS[key]?.[index]; if (!q) return { name, km: null };
+      let best = null;
+      for (let i = 1; i < this.px.length; i++) {
+        const a = this.px[i - 1], b = this.px[i], dx = b[0] - a[0], dy = b[1] - a[1];
+        const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+        const s = this.pcum[i - 1] + t * (this.pcum[i] - this.pcum[i - 1]);
+        if (s < previous) continue;
+        const distance = Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+        if (!best || distance < best.distance) best = { s, distance };
+      }
+      if (!best) return { name, km: null };
+      previous = best.s;
+      const A = this.anchors;
+      let i = 1; while (i < A.length - 1 && A[i][1] < best.s) i++;
+      const a = A[i - 1], b = A[i], fraction = Math.max(0, Math.min(1, (best.s - a[1]) / (b[1] - a[1] || 1)));
+      const along = a[0] + fraction * (b[0] - a[0]);
+      return { name, km: Math.min(this.c.km, along / this.len * this.c.km) };
+    });
+  };
   // point + index on the image route at pixel distance s
   Course.prototype.pxAt = function (s) {
     const P = this.px, C = this.pcum; s = Math.max(0, Math.min(this.plen, s));
@@ -73,6 +104,7 @@
     const k = this.opts.scale || 1, da = TRAIL.dash.map((v) => (v * k).toFixed(1)).join(" ");
     this.done = svg("polyline", { points: "", class: "mDone", "stroke-width": ((TRAIL.w + TRAIL.outline) * k).toFixed(1), "stroke-dasharray": da }, s); // dark outline of the dashes
     this.doneHi = svg("polyline", { points: "", class: "mDoneHi", "stroke-width": (TRAIL.w * k).toFixed(1), "stroke-dasharray": da }, s); // bright dashes on top of the route
+    this.segments = svg("g", { class: "mSegments" }, s);
     if (im.turnPx) svg("circle", { cx: im.turnPx[0], cy: im.turnPx[1], r: 26, class: "mTurn" }, s); // 반환점 (drawn on the image; ring = focus for tests/QA)
     this.avatar = svg("g", { class: "mAvatar", visibility: "hidden" }, s);
     this.ring = svg("circle", { r: 30, class: "mRing", "stroke-width": 8 }, this.avatar);
@@ -128,12 +160,46 @@
     for (const x of ["A", "B", "C"]) this.svg.classList.toggle("av" + x, x === th);
   };
   CourseMap.prototype.setBig = function (on) { this.big = !!on; this.view(); };
+  // Completed post intervals have independent colors, unaffected by the avatar theme.
+  CourseMap.prototype.setSegments = function (records, progressive = false) {
+    const signature = JSON.stringify([records, progressive]);
+    if (signature === this.segmentSignature) return;
+    this.segmentSignature = signature;
+    this.svg.classList.toggle("hasSegments", records != null);
+    this.segments.replaceChildren();
+    this.progressiveSegments = [];
+    for (const r of records || []) {
+      if (!(Number.isFinite(r.from) && Number.isFinite(r.to) && r.to > r.from)) continue;
+      const C = this.course, a = C.toPx(r.from), b = C.toPx(r.to), pa = C.pxAt(a), pb = C.pxAt(b);
+      const points = [[pa.x, pa.y], ...C.px.filter((_, i) => C.pcum[i] > a && C.pcum[i] < b), [pb.x, pb.y]].map(p => p.join(",")).join(" ");
+      const zone = window.Intensity.ZONES[r.zone], color = zone ? zone.color : "#94a3b8", k = this.opts.scale || 1;
+      const outline = svg("polyline", { points, class: "mSegment", stroke: "#fff", "stroke-width": 12 * k }, this.segments);
+      const line = svg("polyline", { points, class: "mSegment", stroke: color, "stroke-width": 7 * k, "data-zone": r.zone || "unknown" }, this.segments);
+      svg("title", {}, line).textContent = `${r.name}: ${zone ? zone.label : "판정 불가"}`;
+      if (progressive) {
+        for (const node of [outline, line]) { node.setAttribute("pathLength", "1"); node.setAttribute("stroke-dasharray", "1 1"); }
+        this.progressiveSegments.push({ from: a, to: b, nodes: [outline, line] });
+      }
+    }
+    this.revealSegments(this.shown || 0);
+  };
+  CourseMap.prototype.revealSegments = function (s) {
+    for (const segment of this.progressiveSegments || []) {
+      const fraction = Math.max(0, Math.min(1, (s - segment.from) / (segment.to - segment.from)));
+      for (const node of segment.nodes) {
+        node.setAttribute("visibility", fraction > 0 ? "visible" : "hidden");
+        node.setAttribute("stroke-dashoffset", String(1 - fraction));
+      }
+    }
+  };
   // live (small) view: full width of the map, a window that follows the avatar (and its bib)
   CourseMap.prototype.view = function () {
-    if (!this.opts.live || this.big) {
+    if (!this.opts.live || this.big || this.opts.fullCourse) {
       // Leave room above the route's highest point so a label never flips below or gets clipped.
       const pad = this.opts.labelAbove ? Math.max(0, (36 + 76) * (this.opts.scale || 1) + 4 - Math.min(...this.course.px.map((p) => p[1]))) : 0;
-      this.svg.setAttribute("viewBox", `0 ${-pad} ${this.W} ${this.H + pad}`); this.svg.setAttribute("preserveAspectRatio", "xMidYMid meet"); return;
+      const edge = this.opts.padAvatar ? 38 * (this.opts.scale || 1) : 0;
+      if (this.opts.fullCourse) this.el.style.aspectRatio = `${this.W + edge * 2} / ${this.H + pad + edge * 2}`;
+      this.svg.setAttribute("viewBox", `${-edge} ${-pad - edge} ${this.W + edge * 2} ${this.H + pad + edge * 2}`); this.svg.setAttribute("preserveAspectRatio", "xMidYMid meet"); return;
     }
     const r = this.el.getBoundingClientRect(), asp = r.width > 0 && r.height > 0 ? r.height / r.width : 0.58;
     const w = this.W, h = Math.min(this.H, w * asp), cy = (this.avatarXY ? this.avatarXY[1] : this.course.px[0][1]) + (this.bibG ? 30 : 0);
@@ -143,6 +209,7 @@
   // draw the avatar at pixel distance s along the drawn route (the trail follows the same line, so out-and-back is exact)
   CourseMap.prototype.draw = function (s) {
     const C = this.course, p = C.pxAt(s);
+    this.revealSegments(s);
     const pts = C.px.slice(0, p.i).concat([[p.x, p.y]]).map((q) => `${(+q[0]).toFixed(1)},${(+q[1]).toFixed(1)}`).join(" ");
     this.done.setAttribute("points", pts); this.doneHi.setAttribute("points", pts);
     const k = this.opts.scale || 1; // opts.scale: bigger avatar on the small whole-course preview

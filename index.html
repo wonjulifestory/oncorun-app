@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>온코런 2026</title>
 <meta name="description" content="제2회 온코런 참가자용: 걷기·달리기 속도로 가벼운·중강도·고강도 운동을 익혀 보세요.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#00215D">
 <link rel="manifest" href="manifest.json">
@@ -83,8 +83,9 @@
     </div>
     <div class="courseLayout">
       <div id="mapPreview" class="map preview" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
-      <aside class="courseDescription" aria-label="코스 설명"><b>코스 안내</b><ol class="courseSteps" id="courseSteps"></ol></aside>
+      <aside class="courseDescription" aria-label="코스 설명"><div class="courseStepHead"><b>코스 안내</b><span>거리 · 도착</span></div><ol class="courseSteps" id="courseSteps"></ol></aside>
     </div>
+    <p id="courseStepNote" class="courseStepNote"></p>
     <p id="previewPace" class="small previewPace"></p>
     <button id="previewClose" class="btn primary mapClose" hidden>닫기</button>
   </div>
@@ -101,6 +102,14 @@
 <!-- ============ 운동 설정 ============ -->
 <section id="exercise" class="screen" hidden aria-labelledby="exH">
   <div class="exerciseTop"><button id="exerciseBack" class="btn backBtn" type="button">← 이전</button><h2 class="pageTitle" id="exH">운동 설정</h2></div>
+
+  <h2 class="secTitle">목표 운동 강도</h2>
+  <div class="seg intensityChoice" role="radiogroup" aria-label="목표 운동 강도">
+    <button class="segBtn light" type="button" data-goal="light" role="radio" aria-checked="false">경강도</button>
+    <button class="segBtn moderate" type="button" data-goal="moderate" role="radio" aria-checked="true">중강도</button>
+    <button class="segBtn vigorous" type="button" data-goal="vigorous" role="radio" aria-checked="false">고강도</button>
+  </div>
+  <div id="targetCard" class="card target" aria-live="polite"></div>
 
   <h2 class="secTitle">워치</h2>
   <div class="seg" role="radiogroup" aria-label="워치 여부">
@@ -136,7 +145,6 @@
       </span></div>
   </div>
 
-  <div id="targetCard" class="card target"></div>
   <div class="exerciseActions">
     <button id="exerciseDone" class="btn primary huge" type="button">설정 완료</button>
     <button id="exercisePrevious" class="btn secondary huge" type="button">이전 화면</button>
@@ -223,8 +231,19 @@
     </div>
     <div id="mapLive" class="map live" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
     <div class="mapInfo"><b id="mapProg">–</b><span id="mapOff" class="offHint" hidden>코스를 벗어났어요</span></div>
+    <div class="trailLegend colorKey" aria-label="구간 강도 색상"><span class="colorSwatch light" role="img" aria-label="경강도" title="경강도"></span><span class="colorSwatch moderate" role="img" aria-label="중강도" title="중강도"></span><span class="colorSwatch vigorous" role="img" aria-label="고강도" title="고강도"></span><span class="colorSwatch unknown" role="img" aria-label="미판정" title="미판정"></span></div>
     <button id="mapClose" class="btn primary mapClose" hidden>닫기</button>
   </div>
+  <section class="card postCard" aria-labelledby="postH">
+    <h3 id="postH">Post 구간 기록</h3>
+    <p id="liveTarget" class="strong"></p>
+    <p class="small">안내 지점에 도착하면 버튼을 누르세요. 시작부터의 시간과 직전 post부터의 구간 시간을 기록해요. 일시정지 시간은 제외해요.</p>
+    <button id="postArrive" class="btn primary wide" type="button"></button>
+    <p id="postStatus" class="small" role="status"></p>
+    <button id="postUndo" class="btn link" type="button" hidden>마지막 post 기록 취소</button>
+    <ol id="postList" class="postList"></ol>
+    <p class="small">구간 강도는 지도상 진행 거리와 구간 시간으로 추정해요. GPS 단절·위치 불명 구간은 판정하지 않아요. 미기록 지점은 자동 통과 처리하지 않아요.</p>
+  </section>
   <div id="hrCard" class="card hr" hidden>
     <div class="hrRow">
       <div><div class="speedLabel">심박수</div><div class="hrVal"><span id="hrNum">–</span><small>bpm</small></div></div>
@@ -252,6 +271,20 @@
   <button id="saverBtn" class="btn secondary wide">🌙 절전 화면</button>
 </section>
 
+<section id="photos" class="screen" hidden>
+  <h2>인증샷</h2>
+  <p class="small">오늘의 참여를 사진으로 남겨 보세요. 완주한 기록이 있으면 완주 기념 이미지도 만들 수 있어요.</p>
+  <div class="row2" role="group" aria-label="기념 이미지 종류">
+    <button id="photoParticipation" class="btn primary" type="button" aria-pressed="true">참가 기념용</button>
+    <button id="photoFinisher" class="btn secondary" type="button" aria-pressed="false">완주 기념용</button>
+  </div>
+  <div id="photoFinishOptions" class="card" hidden>
+    <label class="field">완주 기록 선택<select id="photoFinishRecord"></select></label>
+    <p id="photoFinishEmpty" class="small" hidden>아직 완주 기록이 없어요. 완주 후 이용할 수 있어요. 참가 기념용은 지금 만들 수 있어요.</p>
+  </div>
+  <div id="photoCertificateSlot"></div>
+</section>
+
 <!-- ============ 결과 화면 ============ -->
 <section id="summary" class="screen" hidden>
   <div class="sumTop"><button id="sumBack" class="btn backBtn" type="button" aria-label="홈 화면으로 가기">← 홈</button></div>
@@ -259,6 +292,28 @@
   <div id="sumBib" class="sumBib" hidden><span>배번</span><b id="sumBibNum"></b></div>
   <p class="center small" id="sumDate"></p>
   <div id="sumZone" class="sumZone"></div>
+  <div id="summaryCertificateSlot">
+  <section id="certificatePanel" class="certificatePanel" hidden aria-label="완주 기념 증명서">
+    <article class="finishCertificate">
+      <header class="certificateHead"><span>ONCORUN 2026</span><h2 id="certificateTitle">완주 기념 증명서</h2><p id="certificateSubtitle">FINISHER · 제2회 온코런</p></header>
+      <div id="certificatePortrait" class="certificatePortrait" hidden><span id="certificatePlaceholder" aria-hidden="true">🏅</span><video id="certificateVideo" autoplay playsinline muted hidden aria-label="증명서에 넣을 실시간 전면 카메라"></video><img id="certificatePhoto" alt="다운로드 순간에 촬영한 셀카" hidden></div>
+      <p class="certificateMotto">다시 뛰는 삶, 함께 걷는 희망</p>
+      <h3 id="certificatePerson">참가자</h3><p id="certificateBib"></p><p id="certificateCourse" class="strong"></p><p id="certificateWish" class="certificateWish">함께 달린 오늘, 당신의 완주를 축하합니다.</p>
+      <dl id="certificateStats" class="certificateStats"><div><dt>완주 시간</dt><dd id="certificateTime"></dd></div><div><dt>완주 거리</dt><dd id="certificateKm"></dd></div><div><dt>평균 페이스</dt><dd id="certificatePace"></dd></div></dl>
+      <p id="certificateDate" class="strong"></p><div id="certificateOrganizer" class="certificateOrganizer"><p>주최</p><div id="certificateOrganizerLogos" class="organizerLogos"></div></div><p id="certificatePhotoTime" class="small"></p>
+      <footer><p id="certificateConfirmation">완주 확인: 참가자 직접 확인 · 온코런 앱 기록</p><p id="certificateNotice"></p></footer>
+    </article>
+    <div class="card certificateTools">
+      <label class="field">증명서 이름 (선택)<input id="certificateName" type="text" maxlength="30" autocomplete="off" placeholder="이름을 입력하세요"></label>
+      <p id="certificateCameraHelp" class="small"></p>
+      <p class="small">이름·사진은 이 화면에서만 사용하며 서버 전송·앱 기록 저장은 하지 않아요. 화면을 떠나면 지워지고, 직접 내려받거나 공유한 이미지에만 남아요. 셀카 없이도 다운로드할 수 있어요.</p>
+      <button id="certificateCamera" class="btn secondary wide" type="button">실시간 셀카 켜기</button>
+      <button id="certificateStopCamera" class="btn link" type="button" hidden>카메라 끄기</button><button id="certificateRemovePhoto" class="btn secondary wide" type="button" aria-pressed="true">사진 없이 · 이름만 크게</button>
+      <div class="row2"><button id="certificateDownload" class="btn primary" type="button">증명서 다운로드</button><button id="certificateShare" class="btn secondary" type="button">사진 저장 · 공유</button></div>
+      <p id="certificateStatus" class="small" role="status"></p>
+    </div>
+  </section>
+  </div>
   <div class="ringWrap" id="resultRing">
     <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
       <circle cx="60" cy="60" r="52" class="ringBg"/><circle cx="60" cy="60" r="52" class="ringFg" id="ringFg"/>
@@ -268,6 +323,7 @@
   <p class="center strong ringCap" id="ringCap"></p>
   <p class="center strong" id="sumModEq"></p>
   <dl class="stats" id="stats"></dl>
+  <section id="summaryPosts" class="card" hidden><h3>Post별 운동 기록</h3><div id="summaryMap" class="map postMap"></div><ol id="summaryPostList" class="postList"></ol></section>
   <p class="center remain" id="sumRemain"></p>
   <p class="small center" id="sumNote"></p>
   <p class="small center sumLock" id="sumLock" hidden>🔒 화면이 꺼진 동안은 공식 거리와 시간으로 계산했어요.</p>
@@ -278,6 +334,7 @@
 <nav id="tabBar" class="tabBar" aria-label="메뉴">
   <button class="tab" type="button" data-tab="setup" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>홈</span></button>
   <button class="tab" type="button" data-tab="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg><span>기록</span></button>
+  <button class="tab" type="button" data-tab="photos"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/></svg><span>인증샷</span></button>
   <button class="tab" type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>앱 설정</span></button>
 </nav>
 
@@ -355,6 +412,7 @@
 <script src="intensity.js"></script>
 <script src="courses.js"></script>
 <script src="map.js"></script>
+<script src="certificate.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

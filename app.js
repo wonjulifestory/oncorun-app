@@ -33,6 +33,7 @@
   const BIB_RE = /^[0-9A-Za-z-]{1,12}$/; const cleanBib = (v) => String(v || "").trim().replace(/\s+/g, "").toUpperCase().slice(0, 12);
   if (!BIB_RE.test(prefs.bib || "")) prefs.bib = "";
   if (!["walk","run"].includes(prefs.course)) prefs.course = "walk";
+  if (!["light", "moderate", "vigorous"].includes(prefs.goal)) prefs.goal = "moderate";
   if (!["A", "B", "C"].includes(prefs.avatar)) prefs.avatar = OncoMap.AVATAR_THEME; // 아바타 색 (노랑/라임/코랄), this phone only
   const savePrefs = () => save(K.prefs, prefs);
   function course() {
@@ -46,6 +47,7 @@
   function setChecked(sel, attr, val) { document.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-checked", String(b.dataset[attr] === val))); }
   function renderSetup() {
     setChecked("[data-mode]", "mode", prefs.mode); setChecked("[data-course]", "course", prefs.course); setChecked("[data-avatar]", "avatar", prefs.avatar);
+    setChecked("[data-goal]", "goal", prefs.goal);
     $("watchPanel").hidden = prefs.mode !== "watch";
     if (document.activeElement !== $("bib")) $("bib").value = prefs.bib || ""; $("useGps").checked = !!prefs.gps;
     renderHrRange(); renderTarget(); renderDeviceSettings();
@@ -63,59 +65,120 @@
   // Home course card: an avatar walks/runs the selected course as a looping PREVIEW (rAF, ~13 s a lap,
   // short stop at FINISH). Static at START with reduced motion; paused off-screen / page hidden. While measuring: my real (or estimated) position.
   const RM = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)"); } catch { return { matches: false }; } })();
-  const DEMO = { raf: 0, t0: 0, phase: 0, vis: true, LAP: 13000, HOLD: 1600 };
+  const DEMO = { raf: 0, t0: 0, phase: 0, vis: true, LAP: 13000, HOLD: 1600, lap: -1, segments: [], completed: [], seconds: 0 };
   const previewCourse = () => (S.running && S.course ? COURSES[S.course.key || (S.course.act === "run" ? "run" : "walk")] : course());
-  const demoSpeed = () => previewCourse().act === "run" ? 8 : 5.1;
+  const demoSpeed = () => {
+    const goal = S.running ? S.goal : prefs.goal;
+    return goal === "light" ? 3.2 : goal === "vigorous" ? (previewCourse().act === "run" ? 8 : 7.2) : 5.1;
+  };
   function mapReadout(prefix, meters, seconds, estimated = false, preview = false) {
     $(prefix + "Distance").textContent = meters == null ? "–" : `${estimated ? "약 " : ""}${f1(meters / 1000)}km`;
     $(prefix + "Time").textContent = fmtTime(seconds);
     $(prefix + "TimeLabel").textContent = preview ? "시작부터 (예상)" : "시작부터";
   }
-  function previewDistance(fraction) {
+  function previewDistance(fraction, seconds = null) {
     const km = previewCourse().km * fraction;
-    mapReadout("preview", km * 1000, km / demoSpeed() * 3600, false, true);
+    mapReadout("preview", km * 1000, seconds ?? km / demoSpeed() * 3600, false, true);
   }
   function demoFrame(now) {
     DEMO.raf = 0; if (!previewMap || S.running || RM.matches || !DEMO.vis || $("setup").hidden || document.visibilityState === "hidden") return;
-    const t = Math.max(0, now - DEMO.t0) % (DEMO.LAP + DEMO.HOLD), k = Math.min(1, t / DEMO.LAP), e = 0.8 * k + 0.2 * k * k * (3 - 2 * k);
-    previewMap.draw(previewMap.course.plen * e); previewDistance(e); DEMO.raf = requestAnimationFrame(demoFrame);
+    const phase = Math.max(0, now - DEMO.t0), lap = Math.floor(phase / (DEMO.LAP + DEMO.HOLD));
+    if (lap !== DEMO.lap) { DEMO.lap = lap; buildDemoSegments(); }
+    const t = phase % (DEMO.LAP + DEMO.HOLD), seconds = Math.min(1, t / DEMO.LAP) * DEMO.seconds;
+    const segment = DEMO.segments.find(s => seconds < s.end) || DEMO.segments.at(-1);
+    const fraction = Math.max(0, Math.min(1, (seconds - segment.start) / segment.duration));
+    const along = segment.from + (segment.to - segment.from) * fraction;
+    for (const s of DEMO.segments.slice(DEMO.completed.length)) {
+      if (seconds + 1e-7 < s.end) break;
+      const kmh = s.km / (s.duration / 3600), zone = I.zoneFor(I.metFor(previewCourse().act, kmh)).key;
+      DEMO.completed.push({ name: s.name, from: s.from, to: s.to, zone, seconds: s.end });
+      previewMap.setSegments(DEMO.completed); renderCourseSteps();
+    }
+    previewMap.draw(previewMap.course.toPx(along)); demoZone();
+    previewDistance(along / previewMap.course.len, seconds); DEMO.raf = requestAnimationFrame(demoFrame);
+  }
+  function buildDemoSegments() {
+    const C = previewMap.course, stops = C.postDistances(previewCourse().key);
+    const speeds = [2.8 + Math.random() * 0.8, 4.4 + Math.random() * 1.2, (previewCourse().act === "run" ? 8 : 7.2) + Math.random() * 0.8];
+    for (let i = speeds.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [speeds[i], speeds[j]] = [speeds[j], speeds[i]]; }
+    DEMO.seconds = 0; DEMO.completed = [];
+    DEMO.segments = stops.slice(1).map((post, i) => {
+      const km = post.km - stops[i].km, duration = km / speeds[i % speeds.length] * 3600, start = DEMO.seconds;
+      DEMO.seconds += duration;
+      return { name: post.name, from: stops[i].km / C.c.km * C.len, to: post.km / C.c.km * C.len, km, duration, start, end: DEMO.seconds };
+    });
+    previewMap.setSegments([]); renderCourseSteps();
+  }
+  function demoZone() {
+    $("mapChip").textContent = "미리보기";
+    previewMap.ring.setAttribute("stroke", I.ZONES[DEMO.completed.at(-1)?.zone]?.color || "#94a3b8");
+  }
+  function renderColorKey() {
+    const box = $("previewPace"); if (box.dataset.key === "colors") return;
+    box.dataset.key = "colors"; box.classList.add("colorKey"); clear(box);
+    for (const key of ["light", "moderate", "vigorous"]) {
+      const z = I.ZONES[key]; box.append(el("span", { class: "colorSwatch", role: "img", title: z.label, "aria-label": z.label, style: { background: z.color } }));
+    }
   }
   function demoStop() { if (DEMO.raf) { cancelAnimationFrame(DEMO.raf); DEMO.raf = 0; DEMO.phase = Math.max(0, performance.now() - DEMO.t0); } }
   function demoStart() { if (DEMO.raf) return; DEMO.t0 = performance.now() - DEMO.phase; DEMO.raf = requestAnimationFrame(demoFrame); }
   function previewSync() {
     if (!previewMap) return;
+    renderCourseSteps();
     const chip = $("mapChip"), sv = previewMap.svg;
     if (S.running) { // real position from the running session (same course), never the demo
       demoStop(); sv.classList.remove("mDemo");
       const fix = !!(M.view && M.snap && G.id != null), est = fix ? mapEstimate() : null, pos = M.view ? est ?? M.prev : null;
-      previewMap.setProgress(pos, "#00215D", { estimate: M.restored || est != null });
+      previewMap.setProgress(pos, I.ZONES[S.posts?.at(-1)?.zone]?.color || "#94a3b8", { estimate: M.restored || est != null });
+      previewMap.setSegments(S.posts || []);
       mapReadout("preview", est != null ? est / previewMap.course.len * S.course.km * 1000 : G.dist, elapsed(), est != null);
-      $("previewPace").textContent = "거리 · 운동시간 (일시정지 제외)";
+      renderColorKey();
       const t = pos == null ? "측정 중 · 위치 찾는 중" : M.restored ? "마지막 확인 위치" : !fix ? "출발 위치" : est != null ? "● 내 위치 (추정)" : "● 내 위치";
       if (chip.textContent !== t) chip.textContent = t; chip.className = "chip live"; return;
     }
-    chip.textContent = "미리보기"; chip.className = "chip"; sv.classList.add("mDemo");
-    $("previewPace").textContent = `${demoSpeed()}km/h 기준 예상 시간 · 실제 측정 기록이 아니에요`;
+    chip.className = "chip"; sv.classList.add("mDemo");
+    if (!DEMO.segments.length) buildDemoSegments(); else previewMap.setSegments(DEMO.completed);
+    renderColorKey();
     cancelAnimationFrame(previewMap.anim); previewMap.anim = 0; previewMap.target = null;
     previewMap.avatar.classList.remove("est"); previewMap.ring.setAttribute("stroke", "#00215D"); previewMap.avatar.setAttribute("visibility", "visible");
-    if (RM.matches) { demoStop(); DEMO.phase = 0; previewMap.draw(0); previewDistance(0); return; } // reduced motion: stand still at START
+    if (RM.matches) { demoStop(); DEMO.phase = 0; DEMO.lap = -1; DEMO.completed = []; previewMap.setSegments([]); renderCourseSteps(); previewMap.draw(0); demoZone(); previewDistance(0); return; } // reduced motion: stand still at START
     if (previewMap.shown == null) { previewMap.draw(0); previewDistance(0); }
+    demoZone();
     if (DEMO.vis && !$("setup").hidden && document.visibilityState !== "hidden") demoStart(); else demoStop();
   }
   const previewBib = () => { renderExSum(); if (previewMap) previewSync(); };
   // home: one-line summary of 운동 설정 (opens the tab)
   function renderExSum() {
-    const c = course(), { lo, hi } = I.MOD_BAND, goal = c.act === "walk" ? `🎯 목표 ${Math.round(I.minutesFor(c.km, hi))}~${Math.round(I.minutesFor(c.km, lo))}분` : "🎯 목표 빠르게 걷기";
+    const c = S.running ? S.course : course(), goal = `🎯 ${I.ZONES[S.running ? S.goal : prefs.goal].label} · ${targetText(c, S.running ? S.goal : prefs.goal)}`;
     const t = [goal, prefs.mode === "watch" ? "⌚ 워치 있음" : "📱 휴대폰만"].join(" · ");
     $("exSumText").textContent = t; $("exSummary").setAttribute("aria-label", `운동 설정 열기 · ${t.replace(/[🎯⌚📱]\s?/gu, "")}`);
   }
   function renderPreview() {
     const c = previewCourse(); if (previewKey === c.key) return previewSync(); previewKey = c.key;
-    demoStop(); DEMO.phase = 0; // new course → lap starts at START
-    previewMap = new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act, scale: 2.4, theme: prefs.avatar }); previewBib();
+    demoStop(); DEMO.phase = 0; DEMO.lap = -1; DEMO.segments = []; DEMO.completed = []; // new course → lap starts at START
+    previewMap = new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act, scale: 2.8, padAvatar: true, theme: prefs.avatar }); previewBib();
     $("courseTitle").textContent = `${c.label} 공식 코스`;
-    clear($("courseSteps"));
-    for (const step of geo(c.key).c.steps || []) $("courseSteps").append(el("li", null, step.replace(/^START\((.*)\)$/, "출발 · $1").replace(/^FINISH\((.*)\)$/, "도착 · $1")));
+    renderCourseSteps();
+  }
+  function renderCourseSteps() {
+    const c = previewCourse(), speed = demoSpeed(), posts = S.running ? S.posts || [] : DEMO.completed, list = $("courseSteps");
+    const signature = JSON.stringify([c.key, speed, S.running, posts.map(p => [p.name, p.seconds, p.zone])]);
+    if (list.dataset.signature === signature) return;
+    list.dataset.signature = signature; clear(list);
+    const steps = geo(c.key).postDistances(c.key);
+    for (const [index, step] of steps.entries()) {
+      const name = step.name.replace(/^START\((.*)\)$/, "출발 · $1").replace(/^FINISH\((.*)\)$/, "도착 · $1");
+      const recorded = index > 0 ? posts.find(p => p.name === step.name) : null;
+      const zone = I.ZONES[recorded?.zone];
+      const seconds = recorded ? recorded.seconds : step.km == null ? null : step.km / speed * 3600;
+      const time = seconds == null ? "–" : fmtTime(seconds);
+      const distance = step.km == null ? "미정" : `${step.km.toFixed(2)}km`;
+      list.append(el("li", { "data-zone": zone?.key || "", style: { color: zone ? zone.textColor || zone.color : "" } },
+        el("span", { class: "stepName" }, `${index + 1}. ${name}`),
+        el("span", { class: "stepStats" }, el("b", { class: "stepDistance", "aria-label": `출발부터 누적 거리 ${distance}` }, distance),
+          el("span", { class: `stepArrival${recorded ? " recorded" : ""}`, "aria-label": `${recorded ? S.running ? "실제 기록" : "미리보기 도착" : "예상 도착"} ${time}` }, `${recorded ? S.running ? "기록 " : "예시 " : ""}${time}`))));
+    }
+    $("courseStepNote").textContent = `출발부터 누적 · 지도상 추정 거리\n${speed}km/h 기준 예상 도착 (분:초 / 시:분:초)${S.running ? " · 기록은 실제 도착시간" : ""}`;
   }
   if ("IntersectionObserver" in window) new IntersectionObserver((es) => { DEMO.vis = es[es.length - 1].isIntersecting; previewSync(); }).observe($("mapPreview"));
   document.addEventListener("visibilitychange", () => previewSync());
@@ -123,7 +186,7 @@
   const M = { view: null, prev: null, trail: [], snap: null, off: false, fixAt: 0, hasFix: false, restored: false };
   function mapStart(resume) {
     const c = S.course; if (!c.key) c.key = c.act === "run" ? "run" : "walk";
-    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true, bib: prefs.bib, theme: prefs.avatar });
+    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true, fullCourse: true, scale: 1.25, padAvatar: true, bib: prefs.bib, theme: prefs.avatar });
     if (!resume) { M.prev = 0; M.fixAt = 0; M.hasFix = false; M.restored = false; }
     else {
       if (!(typeof M.prev === "number" && Number.isFinite(M.prev) && M.prev >= 0 && M.prev <= M.view.course.len)) M.prev = null;
@@ -148,7 +211,8 @@
     if (!M.view) return;
     if (!$("setup").hidden) previewSync(); // home card mirrors my real position while measuring
     const C = M.view.course, haveFix = M.snap && G.id != null, est = haveFix ? mapEstimate() : null, pos = est ?? M.prev;
-    M.view.setProgress(pos, zoneColor, { estimate: M.restored || est != null });
+    M.view.setProgress(pos, I.ZONES[S.posts?.at(-1)?.zone]?.color || "#94a3b8", { estimate: M.restored || est != null });
+    M.view.setSegments(S.posts || []);
     mapReadout("liveMap", est != null ? est / C.len * S.course.km * 1000 : G.dist, elapsed(), est != null);
     $("mapOff").hidden = !(haveFix && M.off);
     if (!haveFix || M.restored) {
@@ -171,14 +235,78 @@
   function renderTarget() {
     renderPreview(); renderExSum();
     const c = course(), box = $("targetCard"); clear(box);
-    const { lo, hi } = I.MOD_BAND, tFast = I.minutesFor(c.km, hi), tSlow = I.minutesFor(c.km, lo);
-    box.append(el("div", { class: "tHead" }, el("span", null, "🎯 중강도 목표"), el("b", null, c.act === "walk" ? `${Math.round(tFast)}~${Math.round(tSlow)}분` : "빠르게 걷기")));
-    if (c.act !== "walk") box.append(el("p", { class: "small" }, `뛰면 대부분 고강도 · 중강도는 걷기 ${Math.round(tFast)}~${Math.round(tSlow)}분`));
+    box.append(el("div", { class: "tHead" }, el("span", null, `🎯 ${I.ZONES[prefs.goal].label} 목표`), el("b", null, c.label)));
+    box.append(el("p", { class: "strong", id: "targetDuration" }, `완주 ${targetText(c, prefs.goal)}`));
+    box.append(el("p", { class: "small" }, "일시정지를 제외한 운동시간 기준 · 개인 체력과 경사에 따라 실제 강도는 달라요."));
+    if (c.act === "run") box.append(el("p", { class: "small" }, "5km 코스도 천천히 걷는 구간은 걷기 속도로 계산해요."));
     const { moderateFrom, vigorousFrom } = I.zoneSpeeds(c.act);
     const rows = [["light", `${moderateFrom}km/h 미만`], ["moderate", `${moderateFrom} 이상~${vigorousFrom} 미만 km/h`], ["vigorous", `${vigorousFrom}km/h 이상`]];
     box.append(el("p", { class: "small" }, "속도에 따른 강도 추정"));
     for (const [z, speed] of rows) box.append(el("div", { class: "row" }, el("span", null, el("i", { class: "dot", style: { background: I.ZONES[z].color } }), I.ZONES[z].label), el("b", null, speed)));
   }
+  const durationText = (s) => {
+    s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    return `${h ? h + "시간 " : ""}${m ? m + "분 " : ""}${sec ? sec + "초" : ""}`.trim() || "0초";
+  };
+  function targetText(c, goal) {
+    const t = I.targetTime(c.act, c.km, goal);
+    if (t.max == null) return `${durationText(Math.floor(t.min) + 1)} 이상`;
+    if (goal === "vigorous") return `${durationText(Math.floor(t.max))} 이내`;
+    return `${durationText(Math.floor(t.min) + 1)}~${durationText(Math.floor(t.max))}`;
+  }
+  document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => {
+    prefs.goal = b.dataset.goal; savePrefs();
+    if (S.running) { S.goal = prefs.goal; persistActive(); renderPosts(); }
+    renderSetup();
+  }));
+
+  // Manual post arrival: time comes from the active timer; distance requires fresh on-route GPS.
+  const postNames = () => geo(S.course.key).c.steps.slice(1, -1);
+  function makePost(name, seconds, isFinish = false) {
+    const C = geo(S.course.key), list = S.posts || [], prev = list.at(-1);
+    const from = prev ? prev.along : S.postStartKnown ? 0 : null, before = prev ? prev.seconds : 0;
+    const fresh = S.gps && G.ok && G.id != null && M.hasFix && !M.restored && !M.off && G.lastFixAt > 0 && Date.now() - G.lastFixAt <= GAP;
+    let along = fresh && (!isFinish || C.len - M.prev < 60) ? (isFinish ? C.len : M.prev) : null;
+    if (along != null && from != null && along < from) along = null;
+    const duration = Math.max(0, seconds - before), uninterrupted = G.gaps === (prev ? prev.gaps : 0);
+    const km = from != null && along != null && along > from ? (along - from) / C.len * S.course.km : null;
+    const kmh = km != null && duration > 0 ? km / duration * 3600 : null;
+    const zone = uninterrupted && kmh != null && kmh > 0 && kmh <= 30 ? I.zoneFor(I.metFor(S.course.act, kmh)).key : null;
+    return { name, seconds, duration, along, from, to: along, km, zone, gaps: G.gaps, finish: isFinish };
+  }
+  function fillPostList(node, posts) {
+    const signature = JSON.stringify(posts); if (node.dataset.posts === signature) return;
+    node.dataset.posts = signature; clear(node);
+    for (const [i, p] of posts.entries()) {
+      const z = I.ZONES[p.zone], label = z ? z.label : "판정 불가";
+      node.append(el("li", { style: { borderColor: z ? z.color : "#94a3b8" } },
+        el("b", { title: label, "aria-label": `${p.name} · ${label}`, style: { color: z ? z.textColor || z.color : "#475569" } }, `${i + 1}. ${p.name}`),
+        el("small", null, `시작부터 ${fmtTime(p.seconds)} · 구간 ${fmtTime(p.duration)}`),
+        el("small", null, p.km != null ? `지도상 약 ${p.km.toFixed(2)}km${z ? " · 속도 기준 추정" : " · 위치·시간 확인 부족"}` : "구간 거리 확인 불가")));
+    }
+  }
+  function renderPosts() {
+    if (!S.running) return;
+    const posts = S.posts || [], next = postNames()[posts.length];
+    $("liveTarget").textContent = `${I.ZONES[S.goal].label} 목표 · ${S.course.label} 완주 ${targetText(S.course, S.goal)}`;
+    $("postArrive").textContent = next ? `${posts.length + 1}. ${next} 도착 기록` : "모든 post 기록 완료 · 도착 후 ‘완주’를 누르세요";
+    $("postArrive").disabled = S.paused || !next;
+    $("postUndo").hidden = posts.length === 0;
+    $("postStatus").textContent = S.paused ? "일시정지 중 · 재개 후 기록할 수 있어요." : posts.length ? `${posts.length}개 post 기록 완료` : "첫 post부터 순서대로 기록해 주세요.";
+    fillPostList($("postList"), posts);
+  }
+  $("postArrive").addEventListener("click", () => {
+    if (!S.running || S.paused) return;
+    const next = postNames()[(S.posts || []).length], seconds = elapsed();
+    if (!next) return;
+    if (seconds - (S.posts.at(-1)?.seconds || 0) < 5) { $("postStatus").textContent = "직전 기록과 너무 가까워요. 실제 도착한 지점에서 기록해 주세요."; return; }
+    if (!confirm(`${next}에 도착하셨나요? 현재 운동시간으로 post를 기록합니다.`)) return;
+    S.posts.push(makePost(next, seconds)); persistActive(); mapInfo(); renderPosts();
+  });
+  $("postUndo").addEventListener("click", () => {
+    if (!S.running || !S.posts.length || !confirm("마지막 post 기록을 취소할까요?")) return;
+    S.posts.pop(); persistActive(); mapInfo(); renderPosts();
+  });
   document.querySelectorAll("[data-avatar]").forEach((b) => b.addEventListener("click", () => { prefs.avatar = b.dataset.avatar; savePrefs();
     setChecked("[data-avatar]", "avatar", prefs.avatar); for (const m of [previewMap, M.view]) if (m) m.setTheme(prefs.avatar); })); // applies instantly (home preview + measuring map)
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
@@ -234,7 +362,7 @@
   const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const nativeStatus = () => { try { window.OncorunNative && window.OncorunNative.setTracking && window.OncorunNative.setTracking({ paused: S.paused, elapsedMs: elapsed() * 1000 }); } catch {} };
   // ---------- session / timer ----------
-  const S = { running: false, paused: false, startTs: 0, accMs: 0, segStart: 0, course: null, mode: "nowatch", gps: false, away: false }; // away: measuring in the background while home is shown
+  const S = { running: false, paused: false, startTs: 0, accMs: 0, segStart: 0, course: null, mode: "nowatch", gps: false, away: false, goal: "moderate", posts: [], postStartKnown: false }; // away: measuring in the background while home is shown
   const elapsed = () => (S.accMs + (S.running && !S.paused ? Date.now() - S.segStart : 0)) / 1000;
   const persistActive = () => save(K.active, { ...S, hrSum: hr.sum, hrN: hr.n, gpsDist: G.dist, gpsGaps: G.gaps, mapAlong: M.hasFix ? M.prev : null, mapFixAt: M.hasFix ? M.fixAt : null });
   let tick = null, wake = null, wakePending = null, wakeIssue = "";
@@ -296,9 +424,10 @@
     return ["🔒 잠그고 주머니에 넣어도 돼요", "시간은 계속 재요 · 결승선에서 🏁 완주"];
   }
 
-  const TABS = ["setup", "exercise", "records", "settings"];
+  const TABS = ["setup", "exercise", "records", "photos", "settings"];
   let exerciseFrom = "setup";
   function show(id) {
+    if (id !== "summary") window.OncoCertificate.hide();
     if (id === "exercise" && $("exercise").hidden) exerciseFrom = [...TABS, "live", "summary"].find((s) => !$(s).hidden) || "setup";
     for (const s of [...TABS, "live", "summary"]) $(s).hidden = s !== id; window.scrollTo(0, 0);
     if (S.running) S.away = id !== "live";
@@ -306,7 +435,29 @@
     const tabbed = TABS.includes(id); $("tabBar").hidden = !tabbed; document.body.classList.toggle("hasTabs", tabbed);
     document.querySelectorAll("#tabBar .tab").forEach((t) => { if (t.dataset.tab === (id === "exercise" ? "setup" : id)) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
     renderBanner(); if (previewMap) previewSync(); } // pause/resume the home preview right away (IntersectionObserver is async)
-  function openTab(id) { if (id === "setup") return goHome(); closeHelp(); show(id); if (id === "records") renderHistory(); if (id === "settings") renderDeviceSettings(); }
+  function openTab(id) { if (id === "setup") return goHome(); closeHelp(); show(id); if (id === "records") renderHistory(); if (id === "settings") renderDeviceSettings(); if (id === "photos") renderPhotos(); }
+  let photoRecords = [];
+  function selectPhotoMode(finisher) {
+    window.OncoCertificate.hide();
+    $("photoFinishOptions").hidden = !finisher;
+    for (const [id, selected] of [["photoParticipation", !finisher], ["photoFinisher", finisher]]) {
+      $(id).setAttribute("aria-pressed", String(selected)); $(id).className = `btn ${selected ? "primary" : "secondary"}`;
+    }
+    $("photoCertificateSlot").append($("certificatePanel"));
+    if (finisher) { const rec = photoRecords[Number($("photoFinishRecord").value)]; if (rec) window.OncoCertificate.show(rec); }
+    else window.OncoCertificate.show({ kind: "participation", date: Date.now(), label: "제2회 온코런", bib: prefs.bib });
+  }
+  function renderPhotos() {
+    photoRecords = load(K.hist, []).filter(h => h.completed !== false && h.km > 0 && h.seconds > 0);
+    clear($("photoFinishRecord"));
+    photoRecords.forEach((h, i) => $("photoFinishRecord").append(el("option", { value: String(i) }, `${new Date(h.date).toLocaleDateString("ko-KR")} · ${h.label} · ${fmtTime(h.seconds)}`)));
+    $("photoFinishRecord").disabled = !photoRecords.length;
+    $("photoFinishEmpty").hidden = !!photoRecords.length;
+    selectPhotoMode(false);
+  }
+  $("photoParticipation").addEventListener("click", () => selectPhotoMode(false));
+  $("photoFinisher").addEventListener("click", () => selectPhotoMode(true));
+  $("photoFinishRecord").addEventListener("change", () => selectPhotoMode(true));
   document.querySelectorAll("#tabBar .tab").forEach((t) => t.addEventListener("click", () => openTab(t.dataset.tab)));
   $("exSummary").addEventListener("click", () => openTab("exercise"));
   $("exerciseBtn").addEventListener("click", () => openTab("exercise"));
@@ -351,8 +502,10 @@
   function start(resume) {
     if (!resume && S.running) return backToLive(); // one session at a time: never start a second course on top
     if (!resume) Object.assign(S, { running: true, paused: false, startTs: Date.now(), accMs: 0, segStart: Date.now(), course: course(), mode: prefs.mode, gps: !!prefs.gps, away: false }), (hr.sum = 0), (hr.n = 0), (G.dist = 0), (G.gaps = 0);
+    if (!resume) { S.goal = prefs.goal; S.posts = []; S.postStartKnown = true; }
     if (!resume && previewMap) {
       demoStop(); DEMO.phase = 0; cancelAnimationFrame(previewMap.anim); previewMap.anim = 0;
+      DEMO.lap = -1; DEMO.segments = []; DEMO.completed = []; previewMap.setSegments([]);
       previewMap.shown = previewMap.target = null; previewMap.setProgress(0, "#00215D");
       mapReadout("preview", 0, 0);
     }
@@ -467,6 +620,7 @@
     if (G.lastFixAt && Date.now() - G.lastFixAt > GAP) { noteGpsGap(); gpsOff("GPS 신호가 끊겼어요 · 시간만 재요"); }
     if (SV.on) { if (Math.floor(elapsed()) % 3 !== 0) return; } // 절전 화면: compute only every ~3 s (nothing visible behind it)
     const e = elapsed(); $("timer").textContent = fmtTime(e);
+    renderPosts();
     const card = $("speedCard"); let z = null;
     if (G.ok && G.kmh != null && !S.paused) {
       const kmh = G.kmh < 0.8 ? 0 : G.kmh, met = I.metFor(S.course.act, kmh); z = kmh ? I.zoneFor(met) : null;
@@ -489,7 +643,7 @@
     const { moderateFrom, vigorousFrom } = I.zoneSpeeds(c.act);
     const tV = I.minutesFor(c.km, vigorousFrom), tL = I.minutesFor(c.km, moderateFrom);
     const max = tL * 1.35, segs = [["vigorous", 0, tV], ["moderate", tV, tL], ["light", tL, max]];
-    for (const [k, a, b] of segs) bar.append(el("div", { class: "seg2", style: { width: ((b - a) / max) * 100 + "%", background: I.ZONES[k].color } }, I.ZONES[k].label));
+    for (const [k, a, b] of segs) bar.append(el("div", { class: "seg2", style: { width: ((b - a) / max) * 100 + "%", background: I.ZONES[k].color, color: k === "light" ? "#172554" : "#fff" } }, I.ZONES[k].label));
     for (const t of [tV, tL]) bar.append(el("span", { class: "tick", style: { left: (t / max) * 100 + "%" } }, fmtTime(t * 60)));
     const m = e / 60; bar.append(el("span", { class: "marker", style: { left: Math.min(100, (m / max) * 100) + "%" } }));
     const z = I.zoneFor(I.metFor(c.act, c.km / Math.max(e / 3600, 1e-6)));
@@ -530,6 +684,8 @@
       : { seconds: secs, kmh: null, met: null, zone: null, modEq: 0 };
     const hrAvg = hr.n ? Math.round(hr.sum / hr.n) : null;
     const rec = { id: S.startTs, date: new Date().toISOString(), label: c.label, act: c.act, completed, km: completed ? c.km : null, seconds: Math.round(secs), kmh: r.kmh, met: r.met, zone: r.zone, modEq: r.modEq, hrAvg, gpsKm: G.dist > 0 ? G.dist / 1000 : null, gpsGaps: G.gaps > 0, bib: prefs.bib || "" };
+    Object.assign(rec, { goal: S.goal, courseKey: c.key, mapAlong: M.hasFix ? M.prev : null,
+      posts: [...S.posts, makePost(completed ? "도착 · 대운동장" : "중지 지점", secs, completed)] });
     return storeFinished(rec, r, toHome);
   }
   $("finishBtn").addEventListener("click", () => finishSession(false));
@@ -537,6 +693,9 @@
   const weekTotal = () => load(K.hist, []).filter((h) => new Date(h.date) >= weekStart()).reduce((a, h) => a + (Number(h.modEq) || 0), 0);
   function showBib(b) { const ok = b && BIB_RE.test(String(b)); $("sumBib").hidden = !ok; $("sumBibNum").textContent = ok ? String(b) : ""; $("sumDate").textContent = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" }); }
   function showTooShort(secs, c) {
+    window.OncoCertificate.hide();
+    $("sumZone").style.color = "#fff";
+    $("summaryPosts").hidden = true;
     $("resultRing").hidden = false;
     $("sumTitle").textContent = "측정을 끝냈어요"; const sz = $("sumZone"); sz.textContent = "기록이 너무 짧아요"; sz.style.background = "#475569";
     $("ringPct").textContent = "0%"; $("ringCap").textContent = "이번 운동 = 주 150분 중 0% (기록 안 함)"; $("ringFg").style.strokeDashoffset = "326.73";
@@ -546,8 +705,12 @@
     $("sumNote").textContent = "코스를 끝까지 돈 뒤 ‘완주’를 눌러 주세요."; show("summary");
   }
   function showSummary(rec, r) {
+    $("summaryCertificateSlot").append($("certificatePanel"));
+    window.OncoCertificate.show(rec);
+    renderPostSummary(rec);
     $("resultRing").hidden = rec.completed === false;
     if (rec.completed === false) {
+      $("sumZone").style.color = "#fff";
       $("sumTitle").textContent = "운동 기록을 저장했어요";
       $("sumZone").textContent = "중도 종료 · 시간 기록"; $("sumZone").style.background = "#475569";
       $("ringCap").textContent = ""; $("sumModEq").textContent = "완주하지 않은 기록은 공식 거리와 주간 중강도 시간에 합산하지 않아요.";
@@ -559,7 +722,7 @@
       $("sumNote").textContent = "중도 종료 기록은 전체 운동 강도를 판정하지 않아요."; $("sumLock").hidden = true;
       show("summary"); return;
     }
-    $("sumTitle").textContent = "수고하셨어요! 🎉"; const z = I.ZONES[r.zone], sz = $("sumZone"); sz.textContent = `${z.label} 운동이었어요`; sz.style.background = z.color;
+    $("sumTitle").textContent = "수고하셨어요! 🎉"; const z = I.ZONES[r.zone], sz = $("sumZone"); sz.textContent = `${z.label} 운동이었어요`; sz.style.background = z.color; sz.style.color = r.zone === "light" ? "#172554" : "#fff";
     const pct = Math.min(100, r.pct); $("ringPct").textContent = `${Math.round(r.pct)}%`; $("ringCap").textContent = `이번 운동 = 주 150분 중 ${Math.round(r.pct)}%`;
     requestAnimationFrame(() => { $("ringFg").style.strokeDashoffset = String(326.73 * (1 - pct / 100)); });
     $("sumModEq").textContent = r.zone === "light" ? "가벼운 강도는 중강도 시간으로 세지 않아요. 조금 더 빠르게 걸어 보세요!"
@@ -579,6 +742,13 @@
   }
   $("againBtn").addEventListener("click", () => goHome());
   $("sumBack").addEventListener("click", () => goHome());
+  function renderPostSummary(rec) {
+    const posts = rec.posts || []; $("summaryPosts").hidden = posts.length === 0;
+    if (!posts.length) return;
+    fillPostList($("summaryPostList"), posts);
+    const view = new OncoMap.CourseMap($("summaryMap"), geo(rec.courseKey || rec.act), { act: rec.act, theme: prefs.avatar });
+    view.setSegments(posts); view.setProgress(rec.mapAlong, "#00215D");
+  }
 
   // ---------- ← 이전 (홈으로) · Android back button · browser/phone back gesture ----------
   // While measuring, ← 이전 / back just shows the home screen and the session keeps running in the background
@@ -648,7 +818,22 @@
       const z = h.completed === false ? { label: "중도 종료", color: "#475569" } : I.ZONES[h.zone] || I.ZONES.light, d = new Date(h.date);
       const bib = h.bib && BIB_RE.test(String(h.bib)) ? ` · 배번 ${h.bib}` : "";
       list.append(el("li", null, el("span", null, `${d.getMonth() + 1}/${d.getDate()} ${String(h.label)} · ${fmtTime(Number(h.seconds) || 0)}${bib}`),
-        el("span", null, el("span", { class: "zt", style: { background: z.color } }, z.label), h.completed === false ? " 시간 기록" : ` ${Number(h.modEq) || 0}분`)));
+        el("span", null, el("span", { class: "zt", style: { background: z.color, color: h.zone === "light" && h.completed !== false ? "#172554" : "#fff" } }, z.label), h.completed === false ? " 시간 기록" : ` ${Number(h.modEq) || 0}분`)));
+      if (h.posts?.length) {
+        const details = el("details", { class: "postHistory" }), postList = el("ol", { class: "postList" }), map = el("div", { class: "map postMap" });
+        fillPostList(postList, h.posts);
+        details.append(el("summary", null, `Post별 기록 · 목표 ${I.ZONES[h.goal]?.label || "중강도"}`), map, postList);
+        details.addEventListener("toggle", () => { if (details.open && !map.firstChild) {
+          const view = new OncoMap.CourseMap(map, geo(h.courseKey || h.act), { act: h.act, theme: prefs.avatar });
+          view.setSegments(h.posts); view.setProgress(h.mapAlong, "#00215D");
+        } });
+        list.lastElementChild.append(details);
+      }
+      if (h.completed !== false && h.km > 0 && h.seconds > 0) {
+        const certificateButton = el("button", { type: "button", class: "btn secondary historyCertificate" }, "완주 증명서");
+        certificateButton.addEventListener("click", () => showSummary(h, I.summarize({ activity: h.act, km: h.km, seconds: h.seconds })));
+        list.lastElementChild.append(certificateButton);
+      }
     }
     $("clearHist").hidden = !hist.length;
   }
@@ -697,9 +882,11 @@
   if (act && act.running && act.course) {
     const { hrSum, hrN, hrSamples, gpsDist, gpsGaps, mapAlong, mapFixAt, ...rest } = act;
     Object.assign(S, rest); hr.sum = Number(hrSum) || 0; hr.n = Number(hrN) || 0; G.dist = gpsDist || 0; G.gaps = Number(gpsGaps) || 0;
+    if (!I.ZONES[S.goal]) S.goal = prefs.goal;
+    if (!Array.isArray(S.posts)) S.posts = [];
     M.prev = typeof mapAlong === "number" && Number.isFinite(mapAlong) ? mapAlong : null;
     M.fixAt = typeof mapFixAt === "number" && Number.isFinite(mapFixAt) ? Math.max(0, Math.min(elapsed(), mapFixAt)) : 0;
     if (S.gps && !S.paused) G.gaps++; const away = !!act.away; start(true); if (away) goHome();
   }
-  window.__oncorun = { S, G, hr, elapsed, M, PLAT, backAction, backToLive }; // test hook (read-only use)
+  window.__oncorun = { S, G, hr, elapsed, M, PLAT, backAction, backToLive, demo: DEMO }; // test hook (read-only use)
 })();

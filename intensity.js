@@ -18,7 +18,7 @@
     return interp(WALK, kmh);
   }
   const ZONES = {
-    light: { key: "light", label: "가벼운", short: "가벼운 강도", color: "#1d4ed8", factor: 0 },
+    light: { key: "light", label: "경강도", short: "경강도", color: "#eab308", textColor: "#856000", factor: 0 },
     moderate: { key: "moderate", label: "중강도", short: "중강도", color: "#15803d", factor: 1 },
     vigorous: { key: "vigorous", label: "고강도", short: "고강도", color: "#c2410c", factor: 2 },
   };
@@ -38,6 +38,13 @@
     run: { moderateFrom: speedAtMet(WALK, 3), vigorousFrom: speedAtMet(RUN, 6) },
   };
   const zoneSpeeds = (activity) => SPEED_ZONES[activity] || SPEED_ZONES.walk;
+  function targetTime(activity, km, zone) {
+    const { moderateFrom, vigorousFrom } = zoneSpeeds(activity);
+    const slow = km / moderateFrom * 3600, fast = km / vigorousFrom * 3600;
+    if (zone === "light") return { min: slow, max: null, minInclusive: false };
+    if (zone === "vigorous") return { min: 0, max: fast, minInclusive: false };
+    return { min: fast, max: slow, minInclusive: false };
+  }
   // Recommended moderate speed band (km/h) — brisk walking per Compendium (3.5–5.0 MET entries).
   const MOD_BAND = { lo: 4.5, hi: 6.4 };
   const VIG_RUN_FROM = SPEED_ZONES.run.vigorousFrom;
@@ -53,5 +60,5 @@
     const kcal = weightKg > 0 ? met * weightKg * hours : null;
     return { activity, km, seconds, kmh, pace: paceStr(kmh), met, zone: zone.key, modEq, pct: (modEq / 150) * 100, kcal };
   }
-  g.Intensity = { WALK, RUN, metFor, zoneFor, zoneSpeeds, ZONES, MOD_BAND, VIG_RUN_FROM, paceStr, minutesFor, summarize };
+  g.Intensity = { WALK, RUN, metFor, zoneFor, zoneSpeeds, targetTime, ZONES, MOD_BAND, VIG_RUN_FROM, paceStr, minutesFor, summarize };
 })(typeof window !== "undefined" ? window : globalThis);

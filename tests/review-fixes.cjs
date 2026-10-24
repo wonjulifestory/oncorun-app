@@ -46,7 +46,7 @@ async function main() {
     await p.goto(base);
     return { ctx, p };
   }
-  async function check(name, fn) { await fn(); checks.push(name); console.log('PASS ' + name); }
+  async function check(name, fn) { if (process.env.TEST_MATCH && !new RegExp(process.env.TEST_MATCH).test(name)) return; await fn(); checks.push(name); console.log('PASS ' + name); }
   async function zoomFits(p, id, map) {
     return p.evaluate(({ id, map }) => {
       const b = document.getElementById(id).getBoundingClientRect();
@@ -66,8 +66,8 @@ async function main() {
         await p.reload();
         await p.clock.runFor(6500);
         assert.equal(await p.locator('#mapPreview .mBib').count(), 0);
-        assert.match(await p.textContent('#previewDistance'), /1\.6km/);
-        nearTime(await p.textContent('#previewTime'), 1.6 / 5.1 * 3600);
+        assert(await p.evaluate(() => parseFloat(previewDistance.textContent) > 0 && parseFloat(previewDistance.textContent) < 3.2));
+        assert.notEqual(await p.textContent('#previewTime'), '00:00');
         assert(await p.evaluate(() => {
           const a = mapPreview.getBoundingClientRect(), b = document.querySelector('.courseDescription').getBoundingClientRect();
           return b.left >= a.right && document.documentElement.scrollWidth <= innerWidth;
@@ -78,9 +78,10 @@ async function main() {
         if (process.env.QA_DIR && width === 390) await p.screenshot({ path: path.join(process.env.QA_DIR, 'expanded.png') });
         await p.click('#previewClose');
         await p.click('[data-course="run"]');
+        await p.locator('#mapPreview').scrollIntoViewIfNeeded();
         await p.clock.runFor(6500);
-        assert.match(await p.textContent('#previewDistance'), /2\.5km/);
-        nearTime(await p.textContent('#previewTime'), 2.5 / 8 * 3600);
+        assert(await p.evaluate(() => parseFloat(previewDistance.textContent) > 0 && parseFloat(previewDistance.textContent) < 5));
+        assert.notEqual(await p.textContent('#previewTime'), '00:00');
         await p.click('#startBtn');
         assert(await p.isVisible('#pauseBtn')); assert(await p.isVisible('#cancelBtn')); assert(await p.isVisible('#finishBtn'));
         await p.click('#mapLive');
@@ -212,7 +213,7 @@ async function main() {
         await p.fill('#bib', '582');
         if (process.env.QA_DIR) await p.screenshot({ path: path.join(process.env.QA_DIR, 'exercise.png'), fullPage: true });
         await p.click('#exerciseBack'); assert(await p.isVisible('#setup'));
-        assert.deepEqual(await p.locator('#tabBar .tab').allTextContents(), ['홈', '기록', '앱 설정']);
+        assert.deepEqual(await p.locator('#tabBar .tab').allTextContents(), ['홈', '기록', '인증샷', '앱 설정']);
         assert.equal(await p.getByRole('button', { name: '운동 설정 (1)', exact: true }).count(), 1);
         for (const back of ['exerciseDone', 'exercisePrevious', null]) {
           await p.click('#exerciseBtn');
@@ -394,6 +395,286 @@ async function main() {
           }));
         });
         assert(images.length >= 3 && images.every(x => x.ok && x.type.startsWith('image/') && x.width > 0));
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await session(320, 568);
+      await check('three goal choices persist and whole-second target boundaries agree with MET zones', async () => {
+        for (const act of ['walk', 'run']) {
+          await p.click(`[data-course="${act}"]`); await p.click('#exerciseBtn');
+          for (const zone of ['light', 'moderate', 'vigorous']) {
+            await p.click(`[data-goal="${zone}"]`);
+            assert.equal(await p.locator(`[data-goal="${zone}"]`).getAttribute('aria-checked'), 'true');
+            const boundary = await p.evaluate(({ act, zone }) => {
+              const I = Intensity, km = act === 'walk' ? 3.2 : 5, t = I.targetTime(act, km, zone);
+              const seconds = zone === 'vigorous' ? Math.floor(t.max) : Math.floor(t.min) + 1;
+              return I.summarize({ activity: act, km, seconds }).zone;
+            }, { act, zone });
+            assert.equal(boundary, zone);
+            assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          }
+          await p.click('#exerciseDone');
+        }
+        await p.reload(); await p.click('#exerciseBtn');
+        assert.equal(await p.locator('[data-goal="vigorous"]').getAttribute('aria-checked'), 'true');
+        assert.match(await p.textContent('#targetDuration'), /46분 52초 이내/);
+        if (process.env.QA_DIR) await p.screenshot({ path: path.join(process.env.QA_DIR, 'goal-settings.png'), fullPage: true });
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await session();
+      await check('post intervals retain independent colors, pause excludes time, reload/history preserve them and GPS gaps stay unknown', async () => {
+        await p.click('#startBtn');
+        const C = await p.evaluate(() => ({ path: __oncorun.M.view.course.c.path, cum: __oncorun.M.view.course.cum, len: __oncorun.M.view.course.len }));
+        const at = d => { let i = C.cum.findIndex(x => x >= d); if (i <= 0) return C.path[0]; const f = (d - C.cum[i - 1]) / (C.cum[i] - C.cum[i - 1]); return C.path[i].map((v, k) => C.path[i - 1][k] + (v - C.path[i - 1][k]) * f); };
+        await p.evaluate(q => emitFix({latitude:q[0],longitude:q[1]}), at(0));
+        let along = 0;
+        for (const speed of [3, 5, 8.5]) {
+          const step = 10, ms = step / C.len * 3.2 / speed * 3600000;
+          for (let i = 0; i < 20; i++) {
+            along += step; await p.clock.fastForward(ms);
+            await p.evaluate(q => emitFix({latitude:q[0],longitude:q[1]}), at(along));
+          }
+          assert.equal(await p.locator('#mapLive .mSegment[data-zone]').count(), [3, 5, 8.5].indexOf(speed));
+          await p.click('#postArrive');
+        }
+        assert.deepEqual(await p.evaluate(() => __oncorun.S.posts.map(p => p.zone)), ['light', 'moderate', 'vigorous']);
+        assert.deepEqual(await p.locator('#mapLive .mSegment[data-zone]').evaluateAll(ns => ns.map(n => n.dataset.zone)), ['light', 'moderate', 'vigorous']);
+        assert.equal(await p.locator('#mapLive .mSegment[data-zone="light"]').getAttribute('stroke'), '#eab308');
+        assert.equal(await p.locator('#postList li b').first().evaluate(n => getComputedStyle(n).color), 'rgb(133, 96, 0)');
+        assert.equal((await p.textContent('#mapWrap .colorKey')).trim(), '');
+        const saved = await p.evaluate(() => JSON.parse(JSON.stringify(__oncorun.S.posts)));
+        await p.click('#pauseBtn'); await p.clock.fastForward(60000);
+        assert(await p.isDisabled('#postArrive')); await p.click('#pauseBtn');
+        assert.equal(await p.evaluate(() => __oncorun.S.posts.length), 3);
+        await p.click('#backBtn');
+        assert.equal(await p.locator('#mapPreview .mSegment[data-zone]').count(), 3);
+        assert.deepEqual(await p.locator('#courseSteps li[data-zone]:not([data-zone=""])').evaluateAll(ns => ns.map(n => n.dataset.zone)), ['light', 'moderate', 'vigorous']);
+        await p.reload(); await p.click('#startBtn');
+        assert.deepEqual(await p.evaluate(() => __oncorun.S.posts), saved);
+        await p.clock.fastForward(15000); along += 25;
+        await p.evaluate(q => emitFix({latitude:q[0],longitude:q[1]}), at(along));
+        await p.click('#postArrive');
+        assert.equal(await p.evaluate(() => __oncorun.S.posts.at(-1).zone), null);
+        await p.click('#postUndo'); assert.equal(await p.evaluate(() => __oncorun.S.posts.length), 3);
+        await p.click('#postArrive');
+        if (process.env.QA_DIR) { await p.click('#mapLive'); await p.clock.runFor(1600); await p.screenshot({ path: path.join(process.env.QA_DIR, 'post-colors.png') }); await p.click('#mapClose'); }
+        await p.click('#cancelBtn'); await p.click('#backSave');
+        assert(await p.isVisible('#summaryPosts'));
+        assert.equal(await p.locator('#summaryMap .mSegment[data-zone="vigorous"]').count(), 1);
+        await p.click('#sumBack'); await p.click('#tabBar [data-tab="records"]');
+        await p.click('.postHistory summary');
+        assert.equal(await p.locator('.postHistory .mSegment[data-zone="vigorous"]').count(), 1);
+        await p.reload(); await p.click('#tabBar [data-tab="records"]');
+        assert.equal(await p.locator('.postHistory .postList li').count(), 5);
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await session();
+      await check('GPS disabled post arrivals preserve time without inventing intensity or a colored route', async () => {
+        await p.click('#tabBar [data-tab="settings"]'); await p.uncheck('#useGps');
+        await p.click('#tabBar [data-tab="setup"]'); await p.click('#startBtn');
+        await p.clock.fastForward(60000); await p.click('#postArrive');
+        assert(await p.evaluate(() => __oncorun.S.posts[0].zone === null && __oncorun.S.posts[0].along === null && __oncorun.S.posts[0].seconds >= 60));
+        assert.equal(await p.locator('#mapLive .mSegment').count(), 0);
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await session(320, 568);
+      await check('home course rows show cumulative distance and goal-based arrival time, then actual post times', async () => {
+        for (const act of ['walk', 'run']) {
+          await p.click(`[data-course="${act}"]`);
+          const rows = await p.locator('#courseSteps li').count();
+          assert.equal(rows, act === 'walk' ? 7 : 10);
+          assert.equal(await p.locator('.stepDistance').first().textContent(), '0.00km');
+          assert.equal(await p.locator('.stepDistance').last().textContent(), act === 'walk' ? '3.20km' : '5.00km');
+          const distances = await p.locator('.stepDistance').allTextContents();
+          assert(distances.every((d, i) => !i || parseFloat(d) > parseFloat(distances[i - 1])));
+          assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#courseSteps li')].every(li => li.querySelector('.stepStats').getBoundingClientRect().left >= li.querySelector('.stepName').getBoundingClientRect().right)));
+          await p.click('#exerciseBtn'); await p.click('[data-goal="light"]'); await p.click('#exerciseDone');
+          assert.equal(await p.locator('.stepArrival').last().textContent(), act === 'walk' ? '1:00:00' : '1:33:45');
+          await p.click('#exerciseBtn'); await p.click('[data-goal="vigorous"]'); await p.click('#exerciseDone');
+          assert.equal(await p.locator('.stepArrival').last().textContent(), act === 'walk' ? '26:40' : '37:30');
+          if (process.env.QA_DIR) { await p.clock.runFor(300); await p.screenshot({ path: path.join(process.env.QA_DIR, `course-rows-${act}.png`), fullPage: true }); }
+        }
+        await p.click('[data-course="walk"]'); await p.click('#startBtn');
+        await p.clock.fastForward(60000); await p.click('#postArrive'); await p.click('#backBtn');
+        assert.equal(await p.locator('.stepArrival').nth(1).textContent(), '기록 01:00');
+        assert.equal(await p.locator('.stepArrival.recorded').count(), 1);
+        await p.reload(); assert.equal(await p.locator('.stepArrival').nth(1).textContent(), '기록 01:00');
+        await p.click('#startBtn'); await p.click('#postUndo'); await p.click('#backBtn');
+        assert.equal(await p.locator('.stepArrival.recorded').count(), 0);
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await session();
+      await check('home demo assigns intensity only upon arrival, colors course labels and never saves sample exercise data', async () => {
+        await ctx.addInitScript(() => { Math.random = () => 0.4; }); await p.reload();
+        const plan = await p.evaluate(() => __oncorun.demo);
+        const firstArrival = plan.segments[0].end / plan.seconds * plan.LAP;
+        const lines = p.locator('#mapPreview .mSegment[data-zone]');
+        await p.clock.runFor(firstArrival - 100);
+        assert.equal(await lines.count(), 0);
+        assert.equal(await p.locator('#courseSteps li[data-zone]:not([data-zone=""])').count(), 0);
+        await p.clock.runFor(200);
+        assert.equal(await lines.count(), 1);
+        assert.equal(await p.locator('#courseSteps li[data-zone]:not([data-zone=""])').count(), 1);
+        assert(await p.evaluate(() => { const s=__oncorun.demo.segments[0], r=__oncorun.demo.completed[0]; return r.zone===Intensity.zoneFor(Intensity.metFor('walk',s.km/s.duration*3600)).key; }));
+        assert.equal(await p.textContent('#mapChip'), '미리보기');
+        assert.equal(await p.textContent('#previewPace'), '');
+        assert.equal(await p.locator('#previewPace .colorSwatch').count(), 3);
+        await p.clock.runFor(13200 - firstArrival - 100);
+        assert.equal(await lines.count(), 6);
+        assert.deepEqual((await lines.evaluateAll(ns => [...new Set(ns.map(n => n.dataset.zone))])).sort(), ['light', 'moderate', 'vigorous']);
+        assert.equal(await p.locator('#courseSteps li[data-zone]:not([data-zone=""])').count(), 6);
+        assert.equal(await p.locator('#mapPreview .mSegment[data-zone="light"]').first().getAttribute('stroke'), '#eab308');
+        assert(await p.evaluate(() => { const map=mapPreview.getBoundingClientRect(), guide=document.querySelector('.courseDescription').getBoundingClientRect(); return map.width>guide.width && guide.left>=map.right; }));
+        if (process.env.QA_DIR) { await p.click('#previewExpand'); await p.screenshot({path:path.join(process.env.QA_DIR,'demo-intensity.png')}); await p.click('#previewClose'); }
+        await p.clock.runFor(1500);
+        assert.equal(await lines.count(), 0);
+        assert.equal(await p.locator('#courseSteps li[data-zone]:not([data-zone=""])').count(), 0);
+        assert(await p.evaluate(() => !localStorage.getItem('oncorun.history.v1') && !localStorage.getItem('oncorun.active.v1')));
+        await p.click('#startBtn'); assert.equal(await p.locator('#mapLive .mSegment').count(), 0);
+        await p.click('#backBtn'); assert.equal(await p.locator('#mapPreview .mSegment').count(), 0);
+        assert.doesNotMatch(await p.textContent('#mapChip'), /예시/);
+        assert.deepEqual(await p.evaluate(() => __oncorun.S.posts), []);
+        await p.click('#startBtn'); await p.click('#cancelBtn'); await p.click('#backDiscard');
+        await p.click('[data-course="run"]'); await p.locator('#mapPreview').scrollIntoViewIfNeeded(); await p.clock.runFor(1000);
+        assert.equal(await p.evaluate(() => __oncorun.demo.segments.length), 9);
+        await p.emulateMedia({reducedMotion:'reduce'}); await p.clock.runFor(1000);
+        await p.waitForFunction(() => document.querySelectorAll('#mapPreview .mSegment[data-zone]').length === 0);
+        assert.equal(await lines.count(), 0);
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await session(320, 568);
+      await check('measuring map shows the complete course through page scrolling and still supports full-screen zoom', async () => {
+        for (const key of ['walk','run']) {
+          await p.click(`[data-course="${key}"]`); await p.click('#startBtn');
+          assert(await p.evaluate(() => {
+            const view=__oncorun.M.view, svg=view.svg, image=svg.querySelector('.mImg'), b=image.getBBox(), m=image.getScreenCTM(), r=mapLive.getBoundingClientRect();
+            const a=new DOMPoint(b.x,b.y).matrixTransform(m), z=new DOMPoint(b.x+b.width,b.y+b.height).matrixTransform(m);
+            return r.height>r.width && a.x>=r.left-1 && a.y>=r.top-1 && z.x<=r.right+1 && z.y<=r.bottom+1;
+          }));
+          await p.locator('#mapProg').scrollIntoViewIfNeeded();
+          assert(await p.evaluate(() => mapLive.getBoundingClientRect().bottom<=innerHeight));
+          if (process.env.QA_DIR && key==='walk') await p.screenshot({path:path.join(process.env.QA_DIR,'live-scroll-bottom.png')});
+          await p.click('#mapLive'); assert(await zoomFits(p,'mapClose','mapLive')); await p.click('#mapClose');
+          await p.click('#cancelBtn'); await p.click('#backDiscard');
+        }
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await session(390, 844);
+      await p.addInitScript(() => {
+        window.cameraRequests=0; window.cameraStreams=[];
+        Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {configurable:true,value:async constraints=>{
+          window.cameraRequests++; window.cameraConstraints=constraints;
+          const canvas=document.createElement('canvas');canvas.width=canvas.height=600;
+          const draw=()=>{const c=canvas.getContext('2d');c.fillStyle='#8dc7e8';c.fillRect(0,0,600,600);c.fillStyle='#efc5a0';c.beginPath();c.arc(300,280,140,0,Math.PI*2);c.fill();c.fillStyle='#00215d';c.fillRect(140,450,320,150);};
+          const stream=canvas.captureStream(10);draw();window.cameraCanvas=canvas;
+          window.cameraStreams.push(stream);return stream;
+        }});
+      });
+      await p.reload();
+      await check('event certificate downloads PNG, uses only live same-day camera, allows replacement and stops camera on exit', async () => {
+        await p.click('#startBtn'); await p.clock.fastForward(30*60000); await p.click('#finishBtn');
+        assert(await p.isVisible('#certificatePanel'));
+        assert.match(await p.textContent('#certificateNotice'), /이벤트용.*공신력.*아닙니다/);
+        assert.deepEqual(await p.locator('#certificateOrganizerLogos span').allTextContents(),['연세암병원 암예방센터','연세대학교 스포츠응용산업학과','서대문구']);
+        await p.waitForFunction(()=>[...document.querySelectorAll('#certificateOrganizerLogos img')].length===3 && [...document.querySelectorAll('#certificateOrganizerLogos img')].every(img=>img.complete && img.naturalWidth>0));
+        assert.equal(await p.evaluate(()=>cameraRequests),0);
+        assert.equal(await p.locator('#certificatePanel input[type="file"]').count(),0);
+        await p.fill('#certificateName','행사 참가자');
+        await p.click('#certificateCamera'); await p.clock.runFor(1000);
+        await p.waitForFunction(()=>certificateVideo.videoWidth===600);
+        assert(await p.evaluate(()=>cameraConstraints.audio===false && cameraConstraints.video.facingMode==='user'));
+        const downloadPromise=p.waitForEvent('download');await p.click('#certificateDownload');const download=await downloadPromise;
+        assert(download.suggestedFilename().endsWith('.png'));
+        if(process.env.QA_DIR){const output=path.join(process.env.QA_DIR,'event-certificate.png');await download.saveAs(output);const bytes=fs.readFileSync(output);assert.equal(bytes.readUInt32BE(16),1080);assert.equal(bytes.readUInt32BE(20),1600);}
+        assert(await p.isVisible('#certificatePhoto'));
+        assert(await p.evaluate(()=>cameraStreams[0].getTracks().every(t=>t.readyState==='ended')));
+        assert(await p.evaluate(()=>!Object.values(localStorage).join('').includes('행사 참가자') && !Object.values(localStorage).join('').includes('data:image')));
+        await p.click('#certificateCamera');await p.clock.runFor(500);await p.waitForFunction(()=>cameraRequests===2 && certificateVideo.videoWidth>0);
+        await p.click('#sumBack');
+        assert(await p.evaluate(()=>cameraStreams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))));
+        assert.equal(await p.locator('#certificatePhoto').getAttribute('src'),null);
+        await p.click('#tabBar [data-tab="records"]');await p.click('.historyCertificate');
+        assert(await p.isVisible('#certificatePanel'));
+        await p.clock.fastForward(24*60*60000);await p.click('#certificateCamera');
+        assert.equal(await p.evaluate(()=>cameraRequests),2);assert.match(await p.textContent('#certificateStatus'),/당일/);
+        const plain=p.waitForEvent('download');await p.click('#certificateDownload');await plain;
+        assert.equal(await p.isVisible('#certificatePhoto'),false);
+        await p.fill('#certificateName','<img src=x onerror=alert(1)>');
+        assert.equal(await p.locator('#certificatePerson img').count(),0);
+      });
+      await check('photo tab offers participation without exercise and finisher only from completed history', async () => {
+        await p.evaluate(()=>localStorage.clear()); await p.reload();
+        await p.setViewportSize({width:320,height:568});
+        await p.click('#tabBar [data-tab="photos"]');
+        assert.equal(await p.textContent('#certificateTitle'),'참가 기념 이미지');
+        assert.equal(await p.isVisible('#certificateStats'),false);
+        await p.click('#photoFinisher');
+        assert(await p.isVisible('#photoFinishEmpty')); assert.equal(await p.isVisible('#certificatePanel'),false);
+        await p.click('#photoParticipation'); await p.fill('#certificateName','기념 참가자');
+        await p.evaluate(()=>{window.drawnLogos=[];const original=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(img,...args){if(img.src?.includes('organizer-'))drawnLogos.push(img.src);return original.call(this,img,...args);};});
+        assert.equal(await p.isVisible('#certificatePortrait'),false);
+        assert(await p.$eval('#certificatePerson',e=>parseFloat(getComputedStyle(e).fontSize)>=48));
+        await p.evaluate(()=>{window.exportedText=[];const original=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(text,...args){exportedText.push(text);return original.call(this,text,...args);};});
+        await p.click('#certificateCamera');await p.clock.runFor(1000);await p.waitForFunction(()=>certificateVideo.videoWidth===600);
+        const dl=p.waitForEvent('download');await p.click('#certificateDownload');const image=await dl;
+        assert.match(image.suggestedFilename(),/참가기념/);
+        const words=await p.evaluate(()=>exportedText.join(' '));
+        assert.equal(await p.evaluate(()=>new Set(drawnLogos).size),3);
+        assert.match(words,/참가 기념 이미지/); assert(!/완주|FINISH|NaN|undefined/.test(words));assert.match(words,/공식 증명서가 아닙니다/);
+        for(const org of ['연세암병원 암예방센터','연세대학교 스포츠응용산업학과','서대문구']) assert(words.includes(org));
+        assert.equal(await p.evaluate(()=>localStorage.getItem('oncorun.history.v1')),null);
+        assert(await p.evaluate(()=>cameraStreams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))));
+        if(process.env.QA_DIR){await image.saveAs(path.join(process.env.QA_DIR,'participation.png'));await p.screenshot({path:path.join(process.env.QA_DIR,'photo-tab-320.png'),fullPage:true});}
+        await p.click('#certificateRemovePhoto');assert.equal(await p.isVisible('#certificatePortrait'),false);assert.equal(await p.inputValue('#certificateName'),'기념 참가자');
+        await p.evaluate(()=>{window.exportedText=[];window.nameFonts=[];const original=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(text,...args){if(text==='기념 참가자')nameFonts.push(this.font);return original.call(this,text,...args);};});
+        const noPhoto=p.waitForEvent('download');await p.click('#certificateDownload');const nameOnly=await noPhoto;
+        assert(await p.evaluate(()=>nameFonts.some(font=>font.includes('96px'))));
+        if(process.env.QA_DIR){await nameOnly.saveAs(path.join(process.env.QA_DIR,'participation-name-only.png'));await p.locator('.finishCertificate').screenshot({path:path.join(process.env.QA_DIR,'name-only-320.png')});}
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await p.click('#photoFinisher');assert.equal(await p.locator('#certificatePhoto').getAttribute('src'),null);
+        await p.click('#tabBar [data-tab="setup"]');await p.click('#startBtn');await p.clock.fastForward(30*60000);await p.click('#finishBtn');
+        assert.equal(await p.textContent('#summaryCertificateSlot #certificateTitle'),'완주 기념 증명서');
+        await p.click('#sumBack');await p.click('#tabBar [data-tab="photos"]');await p.click('#photoFinisher');
+        assert.equal(await p.locator('#photoFinishRecord option').count(),1);assert(await p.isVisible('#certificateStats'));
+        assert.equal(await p.textContent('#certificateName'),'');
+        const finish=p.waitForEvent('download');await p.click('#certificateDownload');assert.match((await finish).suggestedFilename(),/완주기념/);
+        await p.click('#photoParticipation');assert.equal(await p.isVisible('#certificateStats'),false);
+        await p.click('#tabBar [data-tab="setup"]');await p.click('#startBtn');await p.clock.fastForward(2*60000);await p.click('#cancelBtn');await p.click('#backSave');
+        await p.click('#sumBack');await p.click('#tabBar [data-tab="photos"]');await p.click('#photoFinisher');
+        assert.equal(await p.locator('#photoFinishRecord option').count(),1);
+        await p.click('#tabBar [data-tab="setup"]');assert.equal(await p.isVisible('#certificatePanel'),false);
+        await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await p.reload();await ctx.setOffline(true);
+        await p.click('#tabBar [data-tab="photos"]');
+        await p.waitForFunction(()=>[...document.querySelectorAll('#certificateOrganizerLogos img')].every(img=>img.complete && img.naturalWidth>0));
+        const offline=p.waitForEvent('download');await p.click('#certificateDownload');await offline;
+        await ctx.setOffline(false);
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await session();
+      await check('CSP blocks injected scripts, frames and external connections; service worker caches only app assets', async () => {
+        await p.evaluate(()=>{window.cspBlocked=[];document.addEventListener('securitypolicyviolation',e=>cspBlocked.push(e.effectiveDirective));const script=document.createElement('script');script.textContent='window.injectedScriptRan=true';document.body.append(script);const frame=document.createElement('iframe');frame.src='/';document.body.append(frame);fetch('https://blocked-test.invalid/no-data').catch(()=>{});});
+        await p.waitForFunction(()=>cspBlocked.includes('script-src-elem') && cspBlocked.includes('frame-src') && cspBlocked.includes('connect-src'));
+        assert.equal(await p.evaluate(()=>!!window.injectedScriptRan),false);
+        await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await p.reload();
+        await p.evaluate(async()=>{await fetch('/unlisted-check?x=1');await fetch('app.js?nonce=1');await fetch('app.js?nonce=2');});
+        const cached=await p.evaluate(async()=>{const c=await caches.open('oncorun-pace-v'+ONCORUN_CONFIG.version);return(await c.keys()).map(r=>r.url);});
+        assert(!cached.some(url=>url.includes('unlisted-check')||url.includes('nonce=')));
+        assert(cached.some(url=>url.endsWith('/certificate.js')));
       });
       await ctx.close();
     }
