@@ -180,10 +180,22 @@
     <p class="small">휴대폰 전원을 끈 동안에는 위치를 기록할 수 없어요.</p>
   </section>
   <div class="card list">
+    <button class="row" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrCard"><span>📷 QR 코드</span><span class="more">›</span></button>
     <button class="row" type="button" data-help="install"><span>📲 홈 화면에 추가</span><span class="more">›</span></button>
     <button class="row" type="button" data-help="lock"><span>🔒 화면이 꺼지면</span><span class="more">›</span></button>
     <button class="row" type="button" data-help="faq"><span>❓ 자주 묻는 질문</span><span class="more">›</span></button>
   </div>
+  <section class="card qrCard" id="qrCard" hidden aria-labelledby="qrH">
+    <h3 id="qrH">📷 QR 코드로 열기 · 홈 화면에 추가</h3>
+    <img class="qrImg" src="img/qr-oncorun.svg" alt="온코런 앱 주소 QR 코드" width="220" height="220">
+    <p class="small center">다른 휴대폰 카메라로 이 QR을 찍으면 온코런 앱이 바로 열려요.</p>
+    <ol class="qrSteps">
+      <li>카메라로 QR 찍기 → 온코런 열기</li>
+      <li><b>안드로이드</b>: 크롬 ⋮ 메뉴 → 홈 화면에 추가</li>
+      <li><b>아이폰</b>: Safari 공유(□↑) → 홈 화면에 추가</li>
+    </ol>
+    <p class="small center qrUrl">https://oncorun.pages.dev/</p>
+  </section>
   <button id="installBtn" class="btn primary wide" hidden>앱 설치</button>
   <details class="card" id="privacyCard">
     <summary>🔒 개인정보</summary>

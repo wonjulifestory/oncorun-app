@@ -875,7 +875,17 @@
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); if (window.OncorunNative && window.OncorunNative.isNative) return; deferred = e; if (!standalone()) setInstall(true); });
   window.addEventListener("appinstalled", () => { deferred = null; setInstall(false); });
   async function doInstall() { if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; setInstall(false); }
-  $("installBtn").addEventListener("click", doInstall); $("installBtnTop").addEventListener("click", doInstall); $("andInstallBtn").addEventListener("click", doInstall);
+  $("installBtn").addEventListener("click", doInstall);
+  // ---------- QR 코드 토글 (앱 설정) ----------
+  // 앱 설정 목록 맨 위 'QR 코드' 버튼을 누르면 아래 QR 카드만 펼치고, 다시 누르면 접어요.
+  // 원래 앱 설정 화면의 위치·내용은 움직이지 않아요 (스크롤 이동 없음).
+  const qrBtn = $("qrBtn"), qrCard = $("qrCard");
+  if (qrBtn && qrCard) qrBtn.addEventListener("click", () => {
+    const show = qrCard.hidden;
+    qrCard.hidden = !show;
+    qrBtn.setAttribute("aria-expanded", String(show));
+  });
+ $("installBtnTop").addEventListener("click", doInstall); $("andInstallBtn").addEventListener("click", doInstall);
   $("installClose").addEventListener("click", () => { sessionStorage.setItem("oncorun.installDismissed", "1"); $("installBar").hidden = true; });
   setupPlatform();
   if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}));
