@@ -122,3 +122,24 @@ body.saverOn>header,body.saverOn>main,body.saverOn>footer,body.saverOn>div:not(#
 .svTalk{font-size:1.25rem;color:#d1d5db;max-width:22em}
 .svKm{font-size:1.8rem;font-variant-numeric:tabular-nums;color:#e5e7eb}
 .svWake{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:16px;right:16px;font-size:.9rem;color:#9ca3af}
+
+/* Event experience: teach, move, reflect. */
+.hero{background:#00215d;color:#fff;padding:24px 22px;border-radius:22px;margin:8px 0 20px}
+.hero h2{font-size:1.7rem;line-height:1.35;margin:10px 0 16px;letter-spacing:-.04em}
+.hero p{line-height:1.7}.eyebrow{font-size:.8rem;font-weight:800;letter-spacing:.02em;margin:0 0 8px}
+.journey{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.75rem;color:#bceae5;margin-top:20px}
+.coach{background:#e2f4ec;border:2px solid #15803d;border-radius:20px;padding:18px;margin:12px 0}
+.coach h2{color:#14532d;margin:6px 0;font-size:1.4rem}
+.opt[aria-pressed=true]{border-color:var(--teal);background:#ccfbf1;box-shadow:0 0 0 2px var(--teal) inset}
+fieldset{border:0;padding:0;margin:16px 0 22px;min-width:0}legend{font-weight:800;margin-bottom:10px}
+.reflection label{display:flex;align-items:center;gap:10px;padding:12px 8px;border-bottom:1px solid var(--line);cursor:pointer;font-size:.95rem;min-height:48px}
+.reflection input{width:22px;height:22px;flex:none;accent-color:var(--teal-d)}
+.experienceRecord{display:flex!important;flex-direction:column;align-items:stretch!important;gap:8px}
+.nextStep{border-left:5px solid var(--teal)}
+.sumZone{background:#e2f4ec;color:#14532d;font-size:1rem;padding:12px;border-radius:12px}
+.exercise-active{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.exercise-active .ctrl{position:fixed;z-index:40;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,560px);padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:#f0fdfa;border-top:1px solid var(--line)}
+.exercise-active .ctrl .btn{font-size:1.1rem;padding:16px 8px}
+.btn:focus-visible,.opt:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #00215d;outline-offset:4px}
+.speedVal{font-size:3rem}.zoneBig{font-size:1.45rem}.timer{font-size:2.7rem}
+@media(max-width:380px){html{font-size:17px}.ctrl .btn{font-size:1.1rem;padding:18px 8px}.hero{padding:20px 16px}}

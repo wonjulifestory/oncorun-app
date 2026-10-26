@@ -2,7 +2,7 @@
   "id": "./index.html?source=pwa",
   "name": "온코런 운동강도",
   "short_name": "온코런",
-  "description": "걷기·달리기 시간을 재며 가벼운·중강도·고강도 운동을 몸으로 익히는 제2회 온코런 참가자용 앱",
+  "description": "암 예방을 위한 중강도 운동을 체험하고 나에게 맞는 운동 강도의 느낌을 익히는 온코런 참가자 앱",
   "lang": "ko",
   "start_url": "./index.html?source=pwa",
   "scope": "./",
@@ -33,28 +33,5 @@
   "categories": [
     "health",
     "fitness"
-  ],
-  "screenshots": [
-    {
-      "src": "screenshots/01-main-nowatch.png",
-      "sizes": "824x1830",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "코스와 워치 여부 선택"
-    },
-    {
-      "src": "screenshots/11-running-walk-map.png",
-      "sizes": "824x1830",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "지금 속도·강도와 코스 위 내 위치"
-    },
-    {
-      "src": "screenshots/06-summary-run-watch.png",
-      "sizes": "824x1830",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "완주 결과와 주 150분 목표"
-    }
   ]
 }

@@ -31,12 +31,26 @@
     const s = Math.round(3600 / kmh); return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, "0")}"`;
   }
   function minutesFor(km, kmh) { return (km / kmh) * 60; }
-  function summarize({ activity, km, seconds, weightKg }) {
+  function summarize({ activity, km, seconds, weightKg, zoneSeconds = {} }) {
+    seconds = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+    zoneSeconds = zoneSeconds || {};
     const hours = seconds / 3600, min = seconds / 60;
-    const kmh = km / hours, met = metFor(activity, kmh), zone = zoneFor(met);
-    const modEq = Math.round(min * zone.factor);
+    const kmh = hours > 0 && Number.isFinite(km) ? Math.max(0, km) / hours : 0, met = metFor(activity, kmh), zone = zoneFor(met);
+    // Only measured intervals count toward the weekly total. Never extrapolate
+    // a finish-time average over unobserved (e.g. screen-locked) intervals.
+    const measured = {};
+    let remaining = Math.max(0, seconds);
+    for (const key of ["light", "moderate", "vigorous"]) {
+      const value = Number(zoneSeconds[key]);
+      measured[key] = Math.min(remaining, Number.isFinite(value) ? Math.max(0, value) : 0);
+      remaining -= measured[key];
+    }
+    const observedSeconds = seconds - remaining, source = observedSeconds > 0 ? "gps" : "course-estimate";
+    const modEq = Math.round((measured.moderate + measured.vigorous * 2) / 60);
+    const estimatedModEq = Math.round(min * zone.factor);
     const kcal = weightKg > 0 ? met * weightKg * hours : null;
-    return { activity, km, seconds, kmh, pace: paceStr(kmh), met, zone: zone.key, modEq, pct: (modEq / 150) * 100, kcal };
+    return { activity, km, seconds, kmh, pace: paceStr(kmh), met, zone: zone.key, modEq, pct: (modEq / 150) * 100, kcal,
+      source, zoneSeconds: measured, observedSeconds, unknownSeconds: remaining, estimatedModEq };
   }
   g.Intensity = { WALK, RUN, metFor, zoneFor, ZONES, MOD_BAND, VIG_RUN_FROM, paceStr, minutesFor, summarize };
 })(typeof window !== "undefined" ? window : globalThis);

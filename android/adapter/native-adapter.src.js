@@ -40,6 +40,17 @@ if (isNative) {
   const watches = new Map(); // local id -> Promise<native CallbackID>  (legacy @capacitor/geolocation path)
   const Tracker = registerPlugin("OncorunTracker");
   const tracks = new Map();  // local id -> tracker watch state
+  // Serialize start/stop so a canceled, pending start cannot stop a newer run.
+  let trackerOps = Promise.resolve();
+  const trackerOp = (fn) => { const p = trackerOps.then(fn); trackerOps = p.catch(() => {}); return p; };
+  function updateTrackingState() {
+    const active = [...tracks.values()].filter((w) => w.active);
+    const state = active.some((w) => w.background) ? "background" : active.some((w) => w.starting) ? "starting" : active.length ? "foreground" : "off";
+    window.OncorunNative.backgroundGps = state === "background";
+    window.OncorunNative.trackingState = state;
+    window.dispatchEvent(new Event("oncoruntrackingchange"));
+  }
+  function removeSubs(w) { w.subs.splice(0).forEach((h) => { try { h.remove(); } catch {} }); }
   const granted = (r) => r && (r.location === "granted" || r.coarseLocation === "granted");
   let notifAsked = false;
   async function ensureNotificationPermission() { // Android 13+: '측정 중' notification; measuring works even if denied
@@ -57,14 +68,28 @@ if (isNative) {
     coords: { latitude: f.lat, longitude: f.lon, accuracy: f.acc, altitude: f.alt ?? null, altitudeAccuracy: f.altAcc ?? null, heading: f.heading ?? null, speed: f.speed ?? null },
   });
   // deliver strictly in sequence order; a gap (WebView was throttled/frozen while locked) triggers a replay from the native buffer
-  async function syncTrack(w) {
-    if (!w.active) return; if (w.syncing) { w.again = true; return; }
+  function syncTrack(w) {
+    if (!w.active || w.legacy != null || w.starting) return Promise.resolve();
+    if (w.syncing) { w.again = true; return w.syncPromise; }
     w.syncing = true;
-    try {
-      const r = await Tracker.getFixes({ since: w.last });
-      const arr = ((r && r.fixes) || []).filter((f) => f.seq > w.last).sort((a, b) => a.seq - b.seq);
-      arr.forEach((f, i) => { if (!w.active) return; w.last = f.seq; w.ok(fixToWeb(f, i < arr.length - 1)); });
-    } catch {} finally { w.syncing = false; if (w.again) { w.again = false; syncTrack(w); } }
+    w.syncPromise = (async () => {
+      try {
+        do {
+          w.again = false;
+          const r = await Tracker.getFixes({ since: w.last });
+          if (!w.active) break;
+          const arr = ((r && r.fixes) || []).filter((f) => f.seq > w.last).sort((a, b) => a.seq - b.seq);
+          arr.forEach((f, i) => { if (!w.active) return; w.last = f.seq; w.ok(fixToWeb(f, i < arr.length - 1)); });
+          if (r && r.running === false && w.background) {
+            w.background = false; updateTrackingState();
+            w.fail && w.fail({ code: 2, message: "Background tracking stopped" });
+          }
+        } while (w.again && w.active);
+      } catch {
+        if (w.active) { w.background = false; updateTrackingState(); w.fail && w.fail({ code: 2, message: "Could not restore GPS" }); }
+      } finally { w.syncing = false; }
+    })();
+    return w.syncPromise;
   }
   function onTrackFix(w, f) {
     if (!w.active || !f) return;
@@ -72,7 +97,9 @@ if (isNative) {
     if (f.seq === w.last + 1) { w.last = f.seq; w.ok(fixToWeb(f, false)); } else if (f.seq > w.last + 1) syncTrack(w);
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tracks.forEach(syncTrack); });
-  window.OncorunNative.backgroundGps = true;
+  window.OncorunNative.backgroundGps = false;
+  window.OncorunNative.trackingState = "off";
+  window.OncorunNative.flushPositions = () => Promise.all([...tracks.values()].map(syncTrack));
   let lastStatus = { paused: false, elapsedMs: 0 };
   window.OncorunNative.setTracking = (st) => { lastStatus = { paused: !!st.paused, elapsedMs: Math.round(st.elapsedMs || 0), at: Date.now() };
     if (tracks.size) Tracker.setStatus({ paused: lastStatus.paused, elapsedMs: lastStatus.elapsedMs }).catch(() => {}); };
@@ -103,8 +130,8 @@ if (isNative) {
   };
   const nativeGeo = {
     watchPosition(ok, fail, opts = {}) {
-      const id = nextId++, w = { ok, fail, last: 0, active: true, syncing: false, again: false, subs: [], legacy: null };
-      tracks.set(id, w);
+      const id = nextId++, w = { ok, fail, last: 0, active: true, syncing: false, again: false, subs: [], legacy: null, background: false, starting: true };
+      tracks.set(id, w); updateTrackingState();
       (async () => {
         try {
           let perm = await Geolocation.checkPermissions().catch(() => null);
@@ -113,14 +140,19 @@ if (isNative) {
           await ensureNotificationPermission();
           if (!w.active) return;
           w.subs.push(await Tracker.addListener("fix", (f) => onTrackFix(w, f)));
+          if (!w.active) { removeSubs(w); return; }
           w.subs.push(await Tracker.addListener("sync", () => syncTrack(w)));
-          const r = await Tracker.start({ elapsedMs: curElapsed(), interval: 1000, highAccuracy: opts.enableHighAccuracy !== false });
+          if (!w.active) { removeSubs(w); return; }
+          const r = await trackerOp(() => w.active ? Tracker.start({ elapsedMs: curElapsed(), interval: 1000, highAccuracy: opts.enableHighAccuracy !== false }) : null);
+          if (!w.active) { removeSubs(w); return; }
           w.last = Math.max(w.last, (r && r.seq) || 0); // only fixes from now on
+          w.background = true; w.starting = false; updateTrackingState();
           if (lastStatus.paused) Tracker.setStatus({ paused: true, elapsedMs: lastStatus.elapsedMs }).catch(() => {});
-          if (!w.active) Tracker.stop().catch(() => {});
         } catch (e) {
+          removeSubs(w); w.background = false; w.starting = false; updateTrackingState();
           const denied = /0003|denied|PERMISSION/i.test(String((e && (e.code || e.message)) || ""));
-          if (denied || !w.active) { fail && fail(geoErr(e)); return; }
+          if (!w.active) return;
+          if (denied) { fail && fail(geoErr(e)); return; }
           w.legacy = legacyWatch(ok, fail, opts); // tracker unavailable → plain foreground GPS
         }
       })();
@@ -128,8 +160,8 @@ if (isNative) {
     },
     clearWatch(id) {
       const w = tracks.get(id); if (!w) return; tracks.delete(id); w.active = false;
-      w.subs.forEach((h) => { try { h.remove(); } catch {} });
-      if (w.legacy != null) nativeGeoLegacy.clearWatch(w.legacy); else Tracker.stop().catch(() => {});
+      removeSubs(w); updateTrackingState();
+      if (w.legacy != null) nativeGeoLegacy.clearWatch(w.legacy); else trackerOp(() => Tracker.stop()).catch(() => {});
     },
     getCurrentPosition: (...a) => nativeGeoLegacy.getCurrentPosition(...a),
   };
