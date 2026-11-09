@@ -79,12 +79,12 @@
     const diffDays = Math.round((dt.getTime() - today.getTime()) / 86400000);
     const mm = String(mo).padStart(2, "0"), dd = String(d).padStart(2, "0");
     if ($("brandTitle")) $("brandTitle").textContent = "온코런";
-    if ($("brandSub")) $("brandSub").textContent = `${mo}.${d}(${dow}) · ${venue}`;
+    if ($("brandSub")) $("brandSub").textContent = `함께 걷고 달리는 암 예방 캠페인 · ${venue}`;
     if ($("targetDateInput") && document.activeElement !== $("targetDateInput")) $("targetDateInput").value = `${y}-${mm}-${dd}`;
     if ($("ddayDateText")) $("ddayDateText").textContent = `${mm}. ${dd} (${dow}) · ${venue}`;
     if ($("ddayStatus")) {
       clear($("ddayStatus"));
-      const msg = diffDays > 0 ? `목표 대회일까지 ${diffDays}일 남음` : diffDays === 0 ? "오늘이 바로 온코런 데이입니다! 🎉" : `목표일로부터 ${Math.abs(diffDays)}일 경과 · 다음 목표일을 설정해 보세요`;
+      const msg = diffDays > 0 ? `목표 대회일까지 ${diffDays}일 남음` : diffDays === 0 ? "오늘이 바로 온코런 데이입니다! 🎉" : `함께해 주셔서 감사해요 🎉 · 다음 목표 날짜를 설정해 보세요`;
       $("ddayStatus").append(el("i", { class: "ddayDot", "aria-hidden": "true" }), msg);
     }
     if ($("ddayBadge")) {
@@ -108,20 +108,18 @@
     const safeUrl = (u) => { try { const parsed = new URL(u); return parsed.protocol === "https:" ? parsed.href : "https://www.instagram.com/oncorun1885/"; } catch { return "https://www.instagram.com/oncorun1885/"; } };
     const igUrl = safeUrl(soc.instagramUrl), webUrl = safeUrl(soc.websiteUrl);
     if ($("igProfileLink")) $("igProfileLink").href = igUrl;
-    if ($("igOpenBtn")) $("igOpenBtn").href = igUrl;
     if ($("webHomeLink")) $("webHomeLink").href = webUrl;
     if ($("igHandle") && soc.instagramHandle) $("igHandle").textContent = soc.instagramHandle;
     const tags = Array.isArray(soc.hashtags) && soc.hashtags.length ? soc.hashtags.join(" ") : "#온코런 #온코런1885 #연세암병원";
     if ($("igTagsText")) $("igTagsText").textContent = tags;
     const list = $("igReelsList"); clear(list);
     for (const item of soc.highlights || []) {
-      const card = el("a", {
+      const link = el("a", {
         class: `igReelItem theme-${item.theme || "navy"}`,
         href: safeUrl(item.url || igUrl),
         target: "_blank",
         rel: "noopener noreferrer",
-        role: "listitem",
-        "aria-label": `${item.title} (${item.badge}) 인스타그램에서 열기`
+        "aria-label": `${item.title} (${item.badge}) 인스타그램 새 창에서 열기`
       },
         el("span", { class: "igReelTop" },
           el("span", { class: "igReelBadge" }, item.badge || "Reels"),
@@ -133,7 +131,7 @@
           el("span", { class: "igReelSub" }, item.sub || "@oncorun1885")
         )
       );
-      list.append(card);
+      list.append(el("li", { class: "igReelCell" }, link));
     }
   }
   if ($("targetDateInput")) {
@@ -147,7 +145,7 @@
   }
   if ($("ddayHero") && $("targetDateInput")) {
     $("ddayHero").addEventListener("click", (e) => {
-      if (e.target === $("targetDateInput")) return;
+      if (e.target.closest("label") || e.target === $("targetDateInput")) return;
       const inp = $("targetDateInput");
       if (typeof inp.showPicker === "function") { try { inp.showPicker(); return; } catch {} }
       inp.focus();
@@ -157,11 +155,15 @@
     $("copyTagsBtn").addEventListener("click", async () => {
       const soc = window.ONCORUN_CONFIG && window.ONCORUN_CONFIG.social;
       const tags = Array.isArray(soc.hashtags) && soc.hashtags.length ? soc.hashtags.join(" ") : "#온코런 #온코런1885 #연세암병원";
+      const igUrl = (soc && soc.instagramUrl) || "https://www.instagram.com/oncorun1885/";
       try { await navigator.clipboard.writeText(tags); toast(`해시태그 복사 완료! (${tags})`); } catch { toast(tags); }
-      const btn = $("copyTagsBtn"); btn.textContent = "✓ 복사됨 · 인스타 열기";
+      const btn = $("copyTagsBtn"); btn.textContent = "✓ 복사됨 · 인스타 이동";
+      try { window.open(igUrl, "_blank", "noopener,noreferrer"); } catch {}
       setTimeout(() => { btn.textContent = "태그 복사 + 인스타"; }, 2500);
     });
   }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderDDay(); });
+  window.addEventListener("pageshow", () => renderDDay());
   renderInstagram();
   function renderHrRange() {
     const mx = hrMax();
@@ -598,7 +600,7 @@
   function renderBanner() {
     const on = S.running && $("live").hidden;
     $("runBanner").hidden = !on; document.body.classList.toggle("measuringAway", on);
-    const sb = $("startBtn"), lbl = S.running ? "● 측정 화면" : "시작 (2)";
+    const sb = $("startBtn"), lbl = S.running ? "● 측정 화면" : "시작";
     if (sb.textContent !== lbl) sb.textContent = lbl; sb.classList.toggle("resume", S.running); $("startNote").hidden = !S.running;
     if (!on) return;
     $("rbCourse").textContent = `${S.course.label}${S.paused ? " · 일시정지" : ""}`;

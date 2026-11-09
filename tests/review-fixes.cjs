@@ -214,7 +214,8 @@ async function main() {
         if (process.env.QA_DIR) await p.screenshot({ path: path.join(process.env.QA_DIR, 'exercise.png'), fullPage: true });
         await p.click('#exerciseBack'); assert(await p.isVisible('#setup'));
         assert.deepEqual(await p.locator('#tabBar .tab').allTextContents(), ['홈', '기록', '인증샷', '앱 설정']);
-        assert.equal(await p.getByRole('button', { name: '운동 설정 (1)', exact: true }).count(), 1);
+        assert.equal(await p.getByRole('button', { name: '운동 설정', exact: true }).count(), 1);
+        assert.equal(await p.getByRole('button', { name: '시작', exact: true }).count(), 1);
         for (const back of ['exerciseDone', 'exercisePrevious', null]) {
           await p.click('#exerciseBtn');
           if (back) await p.click(`#${back}`); else await p.evaluate(() => __oncorun.backAction());
@@ -702,10 +703,12 @@ async function main() {
         await p.click('#tabBar [data-tab="photos"]');
         assert.match(await p.textContent('#certificateSubtitle'), /제3회 온코런/);
         await p.click('#tabBar [data-tab="setup"]');
-        // Instagram @oncorun1885 links are safe external links
+        // Instagram @oncorun1885 links are safe external links inside semantic <ul><li>
         assert.equal(await p.getAttribute('#igProfileLink', 'href'), 'https://www.instagram.com/oncorun1885/');
         assert.equal(await p.getAttribute('#igProfileLink', 'rel'), 'noopener noreferrer');
-        assert.equal(await p.locator('#igReelsList .igReelItem').count(), 3);
+        assert.equal(await p.locator('#igReelsList > li.igReelCell > a.igReelItem').count(), 3);
+        assert.equal(await p.textContent('#exerciseBtn'), '운동 설정');
+        assert.equal(await p.textContent('#startBtn'), '시작');
       });
       await ctx.close();
     }
