@@ -686,17 +686,18 @@ async function main() {
       await check('user-entered target date updates D-Day, header year, certificate edition and @oncorun1885 links', async () => {
         // Default clock in session() is 2026-11-07 (D-Day for defaultTargetDate 2026-11-07)
         assert.equal(await p.textContent('#ddayBadge'), 'D-Day');
-        assert.equal(await p.textContent('#brandTitle'), '온코런 2026');
+        assert.equal(await p.textContent('#brandTitle'), '온코런');
+        assert(!/2026/.test(await p.textContent('#setup')));
         // Change target date to 2027-11-06 (364 days later)
         await p.fill('#targetDateInput', '2027-11-06');
         await p.dispatchEvent('#targetDateInput', 'change');
         assert.equal(await p.textContent('#ddayBadge'), 'D-364');
-        assert.equal(await p.textContent('#brandTitle'), '온코런 2027');
-        assert.match(await p.textContent('#ddayDateText'), /2027\. 11\. 06/);
+        assert.equal(await p.textContent('#brandTitle'), '온코런');
+        assert.match(await p.textContent('#ddayDateText'), /11\. 06/);
         // Reload persists targetDate in localStorage
         await p.reload();
         assert.equal(await p.textContent('#ddayBadge'), 'D-364');
-        assert.equal(await p.textContent('#brandTitle'), '온코런 2027');
+        assert.equal(await p.textContent('#brandTitle'), '온코런');
         // Certificate reflects 2027 (제3회 온코런)
         await p.click('#tabBar [data-tab="photos"]');
         assert.match(await p.textContent('#certificateSubtitle'), /제3회 온코런/);

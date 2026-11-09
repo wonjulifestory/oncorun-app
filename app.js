@@ -78,13 +78,13 @@
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const diffDays = Math.round((dt.getTime() - today.getTime()) / 86400000);
     const mm = String(mo).padStart(2, "0"), dd = String(d).padStart(2, "0");
-    if ($("brandTitle")) $("brandTitle").textContent = `온코런 ${y}`;
+    if ($("brandTitle")) $("brandTitle").textContent = "온코런";
     if ($("brandSub")) $("brandSub").textContent = `${mo}.${d}(${dow}) · ${venue}`;
     if ($("targetDateInput") && document.activeElement !== $("targetDateInput")) $("targetDateInput").value = `${y}-${mm}-${dd}`;
-    if ($("ddayDateText")) $("ddayDateText").textContent = `${y}. ${mm}. ${dd} (${dow}) · ${venue}`;
+    if ($("ddayDateText")) $("ddayDateText").textContent = `${mm}. ${dd} (${dow}) · ${venue}`;
     if ($("ddayStatus")) {
       clear($("ddayStatus"));
-      const msg = diffDays > 0 ? `목표 대회일까지 ${diffDays}일 남음` : diffDays === 0 ? "오늘이 바로 온코런 데이입니다! 🎉" : `목표일로부터 ${Math.abs(diffDays)}일 경과 · 내년/다음 목표를 설정해 보세요`;
+      const msg = diffDays > 0 ? `목표 대회일까지 ${diffDays}일 남음` : diffDays === 0 ? "오늘이 바로 온코런 데이입니다! 🎉" : `목표일로부터 ${Math.abs(diffDays)}일 경과 · 다음 목표일을 설정해 보세요`;
       $("ddayStatus").append(el("i", { class: "ddayDot", "aria-hidden": "true" }), msg);
     }
     if ($("ddayBadge")) {
@@ -95,11 +95,10 @@
     if ($("ddaySeasons")) {
       const box = $("ddaySeasons"); clear(box);
       const hist = load(K.hist, []).filter(h => h.completed !== false && h.km > 0 && h.seconds > 0);
-      const years = [...new Set(hist.map(h => new Date(h.date).getFullYear()).filter(Number.isFinite))].sort((a, b) => a - b);
       box.append(el("span", { class: "ddaySeasonTitle" }, "매년 함께하는 온코런"));
       const pills = el("div", { class: "ddayPills" });
-      for (const yr of years) pills.append(el("span", { class: "ddayPill done" }, `${yr} 완주 ✓`));
-      if (!years.includes(y)) pills.append(el("span", { class: "ddayPill active" }, diffDays === 0 ? `${y} 대회 당일` : `${y} 시즌 목표`));
+      if (hist.length) pills.append(el("span", { class: "ddayPill done" }, `누적 완주 ${hist.length}회 ✓`));
+      pills.append(el("span", { class: "ddayPill active" }, diffDays === 0 ? "오늘 대회 당일" : `${mo}.${d}(${dow}) 목표`));
       box.append(pills);
     }
   }

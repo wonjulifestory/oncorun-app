@@ -1,8 +1,8 @@
 {
   "id": "./index.html?source=pwa",
-  "name": "온코런 2026",
-  "short_name": "온코런 2026",
-  "description": "걷기·달리기 시간을 재며 가벼운·중강도·고강도 운동을 몸으로 익히는 제2회 온코런 참가자용 앱",
+  "name": "온코런",
+  "short_name": "온코런",
+  "description": "걷기·달리기 시간을 재며 가벼운·중강도·고강도 운동을 몸으로 익히는 온코런 참가자용 앱",
   "lang": "ko",
   "start_url": "./index.html?source=pwa",
   "scope": "./",
