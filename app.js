@@ -35,6 +35,9 @@
   if (!["walk","run"].includes(prefs.course)) prefs.course = "walk";
   if (!["light", "moderate", "vigorous"].includes(prefs.goal)) prefs.goal = "moderate";
   if (!["A", "B", "C"].includes(prefs.avatar)) prefs.avatar = OncoMap.AVATAR_THEME; // 아바타 색 (노랑/라임/코랄), this phone only
+  const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+  const defaultTargetDate = () => (window.ONCORUN_CONFIG && DATE_RE.test(window.ONCORUN_CONFIG.defaultTargetDate || "") ? window.ONCORUN_CONFIG.defaultTargetDate : "2026-11-07");
+  if (!DATE_RE.test(prefs.targetDate || "")) prefs.targetDate = defaultTargetDate();
   const savePrefs = () => save(K.prefs, prefs);
   function course() {
     return COURSES[prefs.course];
@@ -50,11 +53,117 @@
     setChecked("[data-goal]", "goal", prefs.goal);
     $("watchPanel").hidden = prefs.mode !== "watch";
     if (document.activeElement !== $("bib")) $("bib").value = prefs.bib || ""; $("useGps").checked = !!prefs.gps;
-    renderHrRange(); renderTarget(); renderDeviceSettings();
+    renderHrRange(); renderTarget(); renderDeviceSettings(); renderDDay();
   }
   // age/weight fields are filled from prefs ONCE (at start). Re-rendering never writes them back,
   // so a half-typed value (e.g. '5' on the way to '55') is never wiped.
   function fillNumFields() { $("age").value = prefs.age ?? ""; $("weight").value = prefs.weight ?? ""; }
+  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+  function parseTargetDate(str) {
+    const m = DATE_RE.exec(str || "");
+    if (!m) return parseTargetDate(defaultTargetDate());
+    const [y, mo, d] = str.split("-").map(Number);
+    const dt = new Date(y, mo - 1, d);
+    dt.setHours(0, 0, 0, 0);
+    return { y, mo, d, dt, dow: WEEKDAYS[dt.getDay()] };
+  }
+  function activeEditionLabel() {
+    const { y } = parseTargetDate(prefs.targetDate);
+    const n = y - 2024;
+    return n >= 1 ? `제${n}회 온코런` : `${y} 온코런`;
+  }
+  function renderDDay() {
+    const venue = (window.ONCORUN_CONFIG && window.ONCORUN_CONFIG.venue) || "연세대 신촌캠퍼스";
+    const { y, mo, d, dt, dow } = parseTargetDate(prefs.targetDate);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((dt.getTime() - today.getTime()) / 86400000);
+    const mm = String(mo).padStart(2, "0"), dd = String(d).padStart(2, "0");
+    if ($("brandTitle")) $("brandTitle").textContent = `온코런 ${y}`;
+    if ($("brandSub")) $("brandSub").textContent = `${mo}.${d}(${dow}) · ${venue}`;
+    if ($("targetDateInput") && document.activeElement !== $("targetDateInput")) $("targetDateInput").value = `${y}-${mm}-${dd}`;
+    if ($("ddayDateText")) $("ddayDateText").textContent = `${y}. ${mm}. ${dd} (${dow}) · ${venue}`;
+    if ($("ddayStatus")) {
+      clear($("ddayStatus"));
+      const msg = diffDays > 0 ? `목표 대회일까지 ${diffDays}일 남음` : diffDays === 0 ? "오늘이 바로 온코런 데이입니다! 🎉" : `목표일로부터 ${Math.abs(diffDays)}일 경과 · 내년/다음 목표를 설정해 보세요`;
+      $("ddayStatus").append(el("i", { class: "ddayDot", "aria-hidden": "true" }), msg);
+    }
+    if ($("ddayBadge")) {
+      const b = diffDays > 0 ? `D-${diffDays}` : diffDays === 0 ? "D-Day" : `D+${Math.abs(diffDays)}`;
+      $("ddayBadge").textContent = b;
+      $("ddayBadge").dataset.state = diffDays === 0 ? "today" : diffDays > 0 ? "upcoming" : "past";
+    }
+    if ($("ddaySeasons")) {
+      const box = $("ddaySeasons"); clear(box);
+      const hist = load(K.hist, []).filter(h => h.completed !== false && h.km > 0 && h.seconds > 0);
+      const years = [...new Set(hist.map(h => new Date(h.date).getFullYear()).filter(Number.isFinite))].sort((a, b) => a - b);
+      box.append(el("span", { class: "ddaySeasonTitle" }, "매년 함께하는 온코런"));
+      const pills = el("div", { class: "ddayPills" });
+      for (const yr of years) pills.append(el("span", { class: "ddayPill done" }, `${yr} 완주 ✓`));
+      if (!years.includes(y)) pills.append(el("span", { class: "ddayPill active" }, diffDays === 0 ? `${y} 대회 당일` : `${y} 시즌 목표`));
+      box.append(pills);
+    }
+  }
+  function renderInstagram() {
+    const soc = window.ONCORUN_CONFIG && window.ONCORUN_CONFIG.social;
+    if (!soc || !$("igReelsList")) return;
+    const safeUrl = (u) => { try { const parsed = new URL(u); return parsed.protocol === "https:" ? parsed.href : "https://www.instagram.com/oncorun1885/"; } catch { return "https://www.instagram.com/oncorun1885/"; } };
+    const igUrl = safeUrl(soc.instagramUrl), webUrl = safeUrl(soc.websiteUrl);
+    if ($("igProfileLink")) $("igProfileLink").href = igUrl;
+    if ($("igOpenBtn")) $("igOpenBtn").href = igUrl;
+    if ($("webHomeLink")) $("webHomeLink").href = webUrl;
+    if ($("igHandle") && soc.instagramHandle) $("igHandle").textContent = soc.instagramHandle;
+    const tags = Array.isArray(soc.hashtags) && soc.hashtags.length ? soc.hashtags.join(" ") : "#온코런 #온코런1885 #연세암병원";
+    if ($("igTagsText")) $("igTagsText").textContent = tags;
+    const list = $("igReelsList"); clear(list);
+    for (const item of soc.highlights || []) {
+      const card = el("a", {
+        class: `igReelItem theme-${item.theme || "navy"}`,
+        href: safeUrl(item.url || igUrl),
+        target: "_blank",
+        rel: "noopener noreferrer",
+        role: "listitem",
+        "aria-label": `${item.title} (${item.badge}) 인스타그램에서 열기`
+      },
+        el("span", { class: "igReelTop" },
+          el("span", { class: "igReelBadge" }, item.badge || "Reels"),
+          el("span", { class: "igReelDur" }, item.duration || "▶")
+        ),
+        el("span", { class: "igReelPlay", "aria-hidden": "true" }, item.id === "photo" ? "🏅" : "▶"),
+        el("span", { class: "igReelBot" },
+          el("strong", { class: "igReelTitle" }, item.title || "온코런 소식"),
+          el("span", { class: "igReelSub" }, item.sub || "@oncorun1885")
+        )
+      );
+      list.append(card);
+    }
+  }
+  if ($("targetDateInput")) {
+    const onDateInput = (e) => {
+      const v = String(e.target.value || "").trim();
+      if (!DATE_RE.test(v)) return;
+      prefs.targetDate = v; savePrefs(); renderDDay();
+    };
+    $("targetDateInput").addEventListener("change", onDateInput);
+    $("targetDateInput").addEventListener("input", onDateInput);
+  }
+  if ($("ddayHero") && $("targetDateInput")) {
+    $("ddayHero").addEventListener("click", (e) => {
+      if (e.target === $("targetDateInput")) return;
+      const inp = $("targetDateInput");
+      if (typeof inp.showPicker === "function") { try { inp.showPicker(); return; } catch {} }
+      inp.focus();
+    });
+  }
+  if ($("copyTagsBtn")) {
+    $("copyTagsBtn").addEventListener("click", async () => {
+      const soc = window.ONCORUN_CONFIG && window.ONCORUN_CONFIG.social;
+      const tags = Array.isArray(soc.hashtags) && soc.hashtags.length ? soc.hashtags.join(" ") : "#온코런 #온코런1885 #연세암병원";
+      try { await navigator.clipboard.writeText(tags); toast(`해시태그 복사 완료! (${tags})`); } catch { toast(tags); }
+      const btn = $("copyTagsBtn"); btn.textContent = "✓ 복사됨 · 인스타 열기";
+      setTimeout(() => { btn.textContent = "태그 복사 + 인스타"; }, 2500);
+    });
+  }
+  renderInstagram();
   function renderHrRange() {
     const mx = hrMax();
     $("hrRange").textContent = mx ? `최대 심박수 약 ${mx} · 중강도 ${Math.round(mx * 0.64)}~${Math.round(mx * 0.76)} · 고강도 ${Math.round(mx * 0.77)}+ bpm` : "나이를 넣으면 심박 구간이 보여요.";
@@ -448,7 +557,7 @@
       const rec = photoRecords[Number($("photoFinishRecord").value)];
       window.OncoCertificate.show(rec || { preview: true, date: Date.now(), label: "완주 코스가 표시돼요" });
     }
-    else window.OncoCertificate.show({ kind: "participation", date: Date.now(), label: "제2회 온코런", bib: prefs.bib });
+    else window.OncoCertificate.show({ kind: "participation", date: Date.now(), editionYear: parseTargetDate(prefs.targetDate).y, label: activeEditionLabel(), bib: prefs.bib });
   }
   function renderPhotos() {
     photoRecords = load(K.hist, []).filter(h => h.completed !== false && h.km > 0 && h.seconds > 0);

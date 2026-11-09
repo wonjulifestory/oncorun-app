@@ -10,6 +10,16 @@
   const notice = "이벤트용 기념 이미지이며, 공신력 있는 공식 증명서가 아닙니다.";
   const participation = () => record?.kind === "participation";
   const title = () => participation() ? "참가 기념 이미지" : "완주 기념 증명서";
+  const certYear = () => {
+    if (Number.isFinite(record?.editionYear)) return record.editionYear;
+    const d = record?.date ? new Date(record.date) : new Date();
+    return Number.isFinite(d.getTime()) ? d.getFullYear() : 2026;
+  };
+  const certEditionLabel = () => {
+    if (participation() && record?.label && /온코런/.test(record.label)) return record.label;
+    const y = certYear(), n = y - 2024;
+    return n >= 1 ? `제${n}회 온코런` : `${y} 온코런`;
+  };
   const organizers = window.ONCORUN_CONFIG.organizers;
   const organizerLabels = organizers.map(name => name.split(" "));
   const organizerImages = window.ONCORUN_CONFIG.organizerLogos.map((src, i) => {
@@ -86,8 +96,8 @@
     x.fillStyle="#fffdf7";x.fillRect(0,0,1080,1600);
     x.strokeStyle="#bd9b51";x.lineWidth=3;x.strokeRect(35,35,1010,1530);x.lineWidth=1;x.strokeRect(48,48,984,1504);
     x.fillStyle="#00215d";x.fillRect(49,49,982,88);
-    txt("O N C O R U N   2 0 2 6",105,28,"#e8c775",700);
-    txt(title(),231,60,"#00215d",800);txt(`${participation()?"TOGETHER":"FINISHER"} · 제2회 온코런`,282,24,"#856000",600);
+    txt(`O N C O R U N   ${String(certYear()).split("").join(" ")}`,105,28,"#e8c775",700);
+    txt(title(),231,60,"#00215d",800);txt(`${participation()?"TOGETHER":"FINISHER"} · ${certEditionLabel()}`,282,24,"#856000",600);
     const rule=(y,left=128,right=952)=>{x.strokeStyle="#d9c89e";x.lineWidth=1;x.beginPath();x.moveTo(left,y);x.lineTo(right,y);x.stroke();};
     rule(320);
     if(photo) {
@@ -123,7 +133,7 @@
       x.fillStyle="#183b65";x.font=`700 23px ${font}`;x.textAlign="center";
       organizerLabels[i].forEach((line,j)=>x.fillText(line,cx,1340+j*32,280));
     });
-    txt(participation()?"제2회 온코런 · 참가 기념":"완주 확인: 참가자 직접 확인 · 온코런 앱 기록",1418,21,"#64748b");
+    txt(participation()?`${certEditionLabel()} · 참가 기념`:"완주 확인: 참가자 직접 확인 · 온코런 앱 기록",1418,21,"#64748b");
     if(photoAt) txt(`셀카 ${new Date(photoAt).toLocaleString("ko-KR")} · 기기 시간 기준`,1450,19,"#64748b");
     txt("이벤트용 기념 이미지",1500,24,"#856000",700);
     txt("공신력 있는 공식 증명서가 아닙니다.",1537,22,"#64748b");
@@ -156,12 +166,13 @@
     clearPhoto(); record=rec; $("certificatePanel").hidden=rec.completed===false;
     if(rec.completed===false)return;
     $("certificateName").value="";$("certificatePerson").textContent="참가자";
-    const isParticipant=participation();
+    const isParticipant=participation(), y=certYear(), ed=certEditionLabel();
+    if($("certificateYearBanner")) $("certificateYearBanner").textContent=`ONCORUN ${y}`;
     $("certificatePanel").setAttribute("aria-label",title());$("certificateTitle").textContent=title();
-    $("certificateSubtitle").textContent=`${isParticipant?"TOGETHER":"FINISHER"} · 제2회 온코런`;
+    $("certificateSubtitle").textContent=`${isParticipant?"TOGETHER":"FINISHER"} · ${ed}`;
     $("certificatePlaceholder").textContent=isParticipant?"📸":"🏅";
     $("certificateWish").textContent=isParticipant?"함께한 오늘, 소중한 순간을 기억합니다.":"함께 달린 오늘, 당신의 완주를 축하합니다.";
-    $("certificateConfirmation").textContent=isParticipant?"제2회 온코런 · 참가 기념":"완주 확인: 참가자 직접 확인 · 온코런 앱 기록";
+    $("certificateConfirmation").textContent=isParticipant?`${ed} · 참가 기념`:"완주 확인: 참가자 직접 확인 · 온코런 앱 기록";
     $("certificateStats").hidden=isParticipant;
     $("certificateCourse").textContent=rec.label;$("certificateTime").textContent=isParticipant?"":clock(rec.seconds);$("certificateKm").textContent=isParticipant?"":`${rec.km} km`;
     $("certificatePace").textContent=isParticipant?"":`${window.Intensity.paceStr(rec.kmh)} /km`;$("certificateDate").textContent=dateLabel(rec.date);

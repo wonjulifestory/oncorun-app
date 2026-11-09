@@ -22,7 +22,7 @@
 <div class="appTop" id="appTop">
 <header class="top">
   <img src="icons/icon-192.png" alt="" width="36" height="36">
-  <div class="brand"><h1>온코런 2026 <span id="appVersion" class="appVersion" hidden></span></h1><p>11.7(토) · 연세대 신촌캠퍼스</p></div>
+  <div class="brand"><h1><span id="brandTitle">온코런 2026</span> <span id="appVersion" class="appVersion" hidden></span></h1><p id="brandSub">11.7(토) · 연세대 신촌캠퍼스</p></div>
   <button id="helpBtn" class="iconBtn" type="button" aria-label="도움말 열기" aria-haspopup="dialog">?</button>
 </header>
 <!-- 측정 중 banner: shown on every non-measuring screen while a session runs; tap → back to the measuring screen -->
@@ -66,6 +66,18 @@
     </ol>
   </section>
 
+  <section class="ddayHero" id="ddayHero" aria-label="목표 대회일 및 D-Day 설정">
+    <div class="ddayTop">
+      <div class="ddayInfo">
+        <span class="ddayTag" id="ddayStatus"><i class="ddayDot" aria-hidden="true"></i>나의 목표 대회일</span>
+        <strong class="ddayDateText" id="ddayDateText">2026. 11. 07 (토) · 연세대 신촌캠퍼스</strong>
+        <label class="ddayPickerLabel" for="targetDateInput">📅 날짜 직접 입력 · 매년 변경 가능 ›<input id="targetDateInput" class="ddayInput" type="date" aria-label="목표 대회 날짜 선택"></label>
+      </div>
+      <label class="ddayBadge" id="ddayBadge" for="targetDateInput" title="누르면 목표 날짜를 변경해요">D-Day</label>
+    </div>
+    <div class="ddaySeasons" id="ddaySeasons" aria-label="연도별 참가 및 완주 현황"></div>
+  </section>
+
   <div class="tiles" role="radiogroup" aria-label="코스">
     <button class="tile" data-course="walk" role="radio" aria-checked="true">
       <svg class="tIcon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="26" cy="7" r="4.5"/><path d="M24 14l-6 4-3 9M24 14l4 11 7 4M24 14l-3 14-6 15M21 28l7 6 2 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -97,6 +109,27 @@
     <button id="startBtn" class="btn primary huge">시작 (2)</button>
   </div>
   <p id="startNote" class="small center strong" hidden>측정 중이에요 · 끝내기는 측정 화면에서</p>
+
+  <section class="card igCard" id="igSection" aria-labelledby="igH">
+    <div class="igHead">
+      <a class="igProfile" id="igProfileLink" href="https://www.instagram.com/oncorun1885/" target="_blank" rel="noopener noreferrer" aria-label="온코런 공식 인스타그램 @oncorun1885 열기">
+        <span class="igRing" aria-hidden="true"><span>OR</span></span>
+        <span class="igMeta">
+          <strong id="igH">온코런 공식 인스타그램 <em id="igHandle">@oncorun1885</em></strong>
+          <span>클릭하면 공식 릴스·현장 사진으로 이동해요</span>
+        </span>
+      </a>
+      <a class="igFollowBtn" id="igOpenBtn" href="https://www.instagram.com/oncorun1885/" target="_blank" rel="noopener noreferrer">열기 ↗</a>
+    </div>
+    <div class="igReels" id="igReelsList" role="list" aria-label="온코런 인스타그램 릴스 및 사진 바로가기"></div>
+    <div class="igFoot">
+      <span class="igTags" id="igTagsText">#온코런 #온코런1885 #연세암병원</span>
+      <div class="igFootBtns">
+        <button id="copyTagsBtn" class="igTagBtn" type="button">태그 복사 + 인스타</button>
+        <a id="webHomeLink" class="igWebBtn" href="https://oncorun1885.com/" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a>
+      </div>
+    </div>
+  </section>
 </section>
 
 <!-- ============ 운동 설정 ============ -->
@@ -308,7 +341,7 @@
   <section id="certificatePanel" class="certificatePanel" hidden aria-label="완주 기념 증명서">
     <article class="finishCertificate">
       <p id="certificatePreview" class="certificatePreview" hidden>디자인 미리보기 · 아직 완주 기록이 없어요</p>
-      <header class="certificateHead"><span>ONCORUN 2026</span><h2 id="certificateTitle">완주 기념 증명서</h2><p id="certificateSubtitle">FINISHER · 제2회 온코런</p></header>
+      <header class="certificateHead"><span id="certificateYearBanner">ONCORUN 2026</span><h2 id="certificateTitle">완주 기념 증명서</h2><p id="certificateSubtitle">FINISHER · 제2회 온코런</p></header>
       <div id="certificatePortrait" class="certificatePortrait" hidden><span id="certificatePlaceholder" aria-hidden="true">🏅</span><video id="certificateVideo" autoplay playsinline muted hidden aria-label="증명서에 넣을 실시간 전면 카메라"></video><img id="certificatePhoto" alt="다운로드 순간에 촬영한 셀카" hidden></div>
       <p class="certificateMotto">다시 뛰는 삶, 함께 걷는 희망</p>
       <h3 id="certificatePerson">참가자</h3><p id="certificateBib"></p><p id="certificateCourse" class="strong"></p><p id="certificateWish" class="certificateWish">함께 달린 오늘, 당신의 완주를 축하합니다.</p>

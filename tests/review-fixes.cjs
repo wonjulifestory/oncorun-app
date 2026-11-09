@@ -683,6 +683,29 @@ async function main() {
         assert(!cached.some(url=>url.includes('unlisted-check')||url.includes('nonce=')));
         assert(cached.some(url=>url.endsWith('/certificate.js')));
       });
+      await check('user-entered target date updates D-Day, header year, certificate edition and @oncorun1885 links', async () => {
+        // Default clock in session() is 2026-11-07 (D-Day for defaultTargetDate 2026-11-07)
+        assert.equal(await p.textContent('#ddayBadge'), 'D-Day');
+        assert.equal(await p.textContent('#brandTitle'), '온코런 2026');
+        // Change target date to 2027-11-06 (364 days later)
+        await p.fill('#targetDateInput', '2027-11-06');
+        await p.dispatchEvent('#targetDateInput', 'change');
+        assert.equal(await p.textContent('#ddayBadge'), 'D-364');
+        assert.equal(await p.textContent('#brandTitle'), '온코런 2027');
+        assert.match(await p.textContent('#ddayDateText'), /2027\. 11\. 06/);
+        // Reload persists targetDate in localStorage
+        await p.reload();
+        assert.equal(await p.textContent('#ddayBadge'), 'D-364');
+        assert.equal(await p.textContent('#brandTitle'), '온코런 2027');
+        // Certificate reflects 2027 (제3회 온코런)
+        await p.click('#tabBar [data-tab="photos"]');
+        assert.match(await p.textContent('#certificateSubtitle'), /제3회 온코런/);
+        await p.click('#tabBar [data-tab="setup"]');
+        // Instagram @oncorun1885 links are safe external links
+        assert.equal(await p.getAttribute('#igProfileLink', 'href'), 'https://www.instagram.com/oncorun1885/');
+        assert.equal(await p.getAttribute('#igProfileLink', 'rel'), 'noopener noreferrer');
+        assert.equal(await p.locator('#igReelsList .igReelItem').count(), 3);
+      });
       await ctx.close();
     }
     assert.deepEqual(errors, []);
