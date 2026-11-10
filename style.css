@@ -335,6 +335,39 @@ body.saverOn>.appTop,body.saverOn>main,body.saverOn>nav,body.saverOn>div:not(#sa
 .ddayPill{padding:3px 10px;border-radius:999px;font-weight:800;font-size:.75rem}
 .ddayPill.done{background:#ffffff24;color:#f1f5f9}
 .ddayPill.active{background:#f59e0b33;color:#fde68a;border:1px solid #fcd34d80}
+.ddayPill.linkPill{background:#ffffff29;color:#fff;border:1px solid #ffffff4d;cursor:pointer;font-family:inherit;line-height:inherit}
+.ddayPill.linkPill:active{transform:scale(.96)}
+
+/* ---------- 지난 대회 (#past) ---------- */
+.pastIntro{background:linear-gradient(145deg,#001B4D 0%,#0F4C9C 100%);color:#fff;border:1px solid #bd9b5166}
+.pastEyebrow{display:inline-block;font-size:.75rem;font-weight:800;color:#F3E5AB;letter-spacing:.03em;margin-bottom:4px}
+.pastIntro h3{font-size:1.25rem;font-weight:900;color:#fff;margin:0 0 6px}
+.pastIntro .small{color:#e2e8f0;line-height:1.55;margin:6px 0 12px}
+.pastIntro .small b{color:#fff}
+.pastKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid #ffffff29;padding-top:12px;text-align:center}
+.pastKpis>div{background:#ffffff14;border-radius:12px;padding:8px 4px;display:flex;flex-direction:column;gap:2px}
+.pastKpis span{font-size:.75rem;color:#cbd5e1;font-weight:700}
+.pastKpis b{font-size:1.0625rem;font-weight:900;color:#F3E5AB;font-variant-numeric:tabular-nums}
+.pastKpis small{font-size:.75rem;color:#e2e8f0}
+.pastEventsList{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.pastCard{border-top:4px solid #00215D;padding:16px}
+.pastCard[data-edition="2"]{border-top-color:#bd9b51}
+.pastCardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.pastYearBadge{display:inline-block;padding:3px 10px;border-radius:999px;background:#00215D;color:#F3E5AB;font-size:.75rem;font-weight:800;margin-bottom:4px}
+.pastCardTitle{font-size:1.25rem;font-weight:900;color:#00215D;margin:2px 0}
+.pastSlogan{font-size:.875rem;font-weight:700;color:#785614;margin:2px 0 0}
+.pastMyBadge{padding:4px 10px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:.75rem;font-weight:800}
+.pastMeta{margin:10px 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;display:flex;flex-direction:column;gap:6px}
+.pastMeta>div{display:grid;grid-template-columns:76px 1fr;gap:8px;font-size:.875rem;align-items:baseline}
+.pastMeta dt{font-weight:800;color:var(--mut)}
+.pastMeta dd{margin:0;font-weight:700;color:var(--ink)}
+.pastSubH{font-size:.875rem;font-weight:800;color:#00215D;margin:12px 0 6px}
+.pastBullets{margin:4px 0 0;padding-left:18px;font-size:.875rem;color:var(--ink)}
+.pastBullets li{margin:4px 0;line-height:1.45}
+.pastMyRecords{margin-top:12px;padding:10px 12px;background:#fff8e5;border:1px solid #bd9b5166;border-radius:12px}
+.pastMyRecords strong{display:block;font-size:.875rem;color:#785614;margin-bottom:4px}
+.pastMyRecords p{margin:2px 0;color:#0f172a;font-weight:700}
+.pastLinks{text-align:center}
 
 /* @oncorun1885 Instagram Card — Yonsei Navy & Gold unified palette + accessible touch targets */
 .igCard{padding:16px;margin-top:12px;border:1px solid #d5dce6}
@@ -371,6 +404,8 @@ body.saverOn>.appTop,body.saverOn>main,body.saverOn>nav,body.saverOn>div:not(#sa
   .ddayDateText{font-size:.9375rem}
   .ddayBadge{padding:6px 10px;min-width:64px;min-height:38px;font-size:1.0625rem}
   .ddaySeasons{margin-top:6px;padding-top:6px}
+  .ddaySeasonTitle{display:none}
+  .tab{padding:2px 2px;font-size:.6875rem}
   .igReels{grid-template-columns:1fr}
   .igReelItem{min-height:84px;flex-direction:row;align-items:center;gap:8px}
   .igReelTop{flex-direction:column;align-items:flex-start}

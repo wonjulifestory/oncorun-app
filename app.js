@@ -99,6 +99,9 @@
       const pills = el("div", { class: "ddayPills" });
       if (hist.length) pills.append(el("span", { class: "ddayPill done" }, `누적 완주 ${hist.length}회 ✓`));
       pills.append(el("span", { class: "ddayPill active" }, diffDays === 0 ? "오늘 대회 당일" : `${mo}.${d}(${dow}) 목표`));
+      const pastBtn = el("button", { type: "button", class: "ddayPill linkPill", "aria-label": "지난 대회 내역 보기" }, "지난 대회 ›");
+      pastBtn.addEventListener("click", (e) => { e.stopPropagation(); openTab("past"); });
+      pills.append(pastBtn);
       box.append(pills);
     }
   }
@@ -145,7 +148,7 @@
   }
   if ($("ddayHero") && $("targetDateInput")) {
     $("ddayHero").addEventListener("click", (e) => {
-      if (e.target.closest("label") || e.target === $("targetDateInput")) return;
+      if (e.target.closest("label, button") || e.target === $("targetDateInput")) return;
       const inp = $("targetDateInput");
       if (typeof inp.showPicker === "function") { try { inp.showPicker(); return; } catch {} }
       inp.focus();
@@ -534,7 +537,7 @@
     return ["🔒 잠그고 주머니에 넣어도 돼요", "시간은 계속 재요 · 결승선에서 🏁 완주"];
   }
 
-  const TABS = ["setup", "exercise", "records", "photos", "settings"];
+  const TABS = ["setup", "exercise", "records", "photos", "past", "settings"];
   let exerciseFrom = "setup";
   function show(id) {
     if (id !== "summary") window.OncoCertificate.hide();
@@ -545,7 +548,42 @@
     const tabbed = TABS.includes(id); $("tabBar").hidden = !tabbed; document.body.classList.toggle("hasTabs", tabbed);
     document.querySelectorAll("#tabBar .tab").forEach((t) => { if (t.dataset.tab === (id === "exercise" ? "setup" : id)) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
     renderBanner(); if (previewMap) previewSync(); } // pause/resume the home preview right away (IntersectionObserver is async)
-  function openTab(id) { if (id === "setup") return goHome(); closeHelp(); show(id); if (id === "records") renderHistory(); if (id === "settings") renderDeviceSettings(); if (id === "photos") renderPhotos(); }
+  function renderPastEvents() {
+    const box = $("pastEventsList"); if (!box) return;
+    clear(box);
+    const events = (window.ONCORUN_CONFIG && Array.isArray(window.ONCORUN_CONFIG.pastEvents)) ? window.ONCORUN_CONFIG.pastEvents : [];
+    const hist = load(K.hist, []).filter(h => h.completed !== false && h.km > 0 && h.seconds > 0);
+    for (const ev of events) {
+      const myRecs = hist.filter(h => new Date(h.date).getFullYear() === ev.year);
+      const head = el("div", { class: "pastCardHead" },
+        el("div", { class: "pastTitleWrap" },
+          el("span", { class: "pastYearBadge" }, `${ev.year} · 제${ev.edition}회`),
+          el("h3", { class: "pastCardTitle" }, ev.title),
+          ev.slogan ? el("p", { class: "pastSlogan" }, `“${ev.slogan}”`) : null
+        ),
+        myRecs.length ? el("span", { class: "pastMyBadge" }, `나의 완주 ${myRecs.length}회 ✓`) : null
+      );
+      const meta = el("dl", { class: "pastMeta" },
+        el("div", null, el("dt", null, "개최 일시"), el("dd", null, ev.date)),
+        el("div", null, el("dt", null, "개최 장소"), el("dd", null, ev.venue)),
+        el("div", null, el("dt", null, "공식 코스"), el("dd", null, ev.courses)),
+        el("div", null, el("dt", null, "참가 규모"), el("dd", null, ev.participants)),
+        el("div", null, el("dt", null, "기부 및 후원"), el("dd", null, ev.donation))
+      );
+      const ul = el("ul", { class: "bullets pastBullets" });
+      for (const line of ev.highlights || []) ul.append(el("li", null, line));
+      let myBox = null;
+      if (myRecs.length) {
+        myBox = el("div", { class: "pastMyRecords" }, el("strong", null, `🏅 이 기기에 저장된 ${ev.year}년 완주 기록`));
+        for (const r of myRecs.slice(0, 3)) {
+          myBox.append(el("p", { class: "small" }, `${new Date(r.date).toLocaleDateString("ko-KR")} · ${r.label} · ${fmtTime(r.seconds)}`));
+        }
+      }
+      box.append(el("article", { class: "card pastCard", "data-edition": String(ev.edition) }, head, meta, el("h4", { class: "pastSubH" }, "주요 내용 및 의의"), ul, myBox));
+    }
+  }
+  function openTab(id) { if (id === "setup") return goHome(); closeHelp(); show(id); if (id === "records") renderHistory(); if (id === "settings") renderDeviceSettings(); if (id === "photos") renderPhotos(); if (id === "past") renderPastEvents(); }
+  renderPastEvents();
   let photoRecords = [];
   function selectPhotoMode(finisher) {
     window.OncoCertificate.hide();

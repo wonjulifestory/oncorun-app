@@ -213,7 +213,7 @@ async function main() {
         await p.fill('#bib', '582');
         if (process.env.QA_DIR) await p.screenshot({ path: path.join(process.env.QA_DIR, 'exercise.png'), fullPage: true });
         await p.click('#exerciseBack'); assert(await p.isVisible('#setup'));
-        assert.deepEqual(await p.locator('#tabBar .tab').allTextContents(), ['홈', '기록', '인증샷', '앱 설정']);
+        assert.deepEqual(await p.locator('#tabBar .tab').allTextContents(), ['홈', '기록', '인증샷', '지난 대회', '앱 설정']);
         assert.equal(await p.getByRole('button', { name: '운동 설정', exact: true }).count(), 1);
         assert.equal(await p.getByRole('button', { name: '시작', exact: true }).count(), 1);
         for (const back of ['exerciseDone', 'exercisePrevious', null]) {
@@ -709,6 +709,18 @@ async function main() {
         assert.equal(await p.locator('#igReelsList > li.igReelCell > a.igReelItem').count(), 3);
         assert.equal(await p.textContent('#exerciseBtn'), '운동 설정');
         assert.equal(await p.textContent('#startBtn'), '시작');
+        // Past events tab shows 1st (2025) and 2nd (2026) OncoRun details
+        await p.click('#tabBar [data-tab="past"]');
+        assert(await p.isVisible('#past'));
+        assert.equal(await p.locator('#pastEventsList .pastCard').count(), 2);
+        const pastText = await p.textContent('#past');
+        assert.match(pastText, /제2회 온코런/);
+        assert.match(pastText, /2026년 11월 7일/);
+        assert.match(pastText, /1,100여 명/);
+        assert.match(pastText, /제1회 온코런/);
+        assert.match(pastText, /2025년 11월 8일/);
+        assert.match(pastText, /900여 명/);
+        assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       });
       await ctx.close();
     }
