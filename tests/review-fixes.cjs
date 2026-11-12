@@ -720,6 +720,9 @@ async function main() {
         assert.match(pastText, /제1회 온코런/);
         assert.match(pastText, /2025년 11월 8일/);
         assert.match(pastText, /900여 명/);
+        assert.equal(await p.getAttribute('#donationQrLink', 'href'), 'https://secure.donus.org/severance/pay/step1_direct?dontype=DHBD37&theme=DHBD37');
+        assert.equal(await p.getAttribute('#donationQrLink', 'rel'), 'noopener noreferrer');
+        assert(await p.evaluate(() => { const img = document.querySelector('#donationCard .donationQrImg'); return img && img.complete && img.naturalWidth > 0; }));
         assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       });
       await ctx.close();

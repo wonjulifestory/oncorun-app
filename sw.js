@@ -3,7 +3,7 @@ importScripts("./config.js");
 const CACHE = `oncorun-pace-v${self.ONCORUN_CONFIG.version}`;
 const ASSETS = ["./", "./index.html", "./privacy.html", "./style.css", "./intensity.js", "./app.js", "./certificate.js", "./config.js", "./courses.js", "./map.js", "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
-  "./img/course-walk.jpg", "./img/course-run.jpg", "./img/qr-oncorun.svg", "./img/organizer-yonsei-cancer.png", "./img/organizer-yonsei-university.png", "./img/organizer-seodaemun.png", "./icons/avatar-walk.svg", "./icons/avatar-run.svg", "./icons/ios-share.svg", "./icons/ios-add.svg"];
+  "./img/course-walk.jpg", "./img/course-run.jpg", "./img/qr-oncorun.svg", "./img/qr-donation.svg", "./img/organizer-yonsei-cancer.png", "./img/organizer-yonsei-university.png", "./img/organizer-seodaemun.png", "./icons/avatar-walk.svg", "./icons/avatar-run.svg", "./icons/ios-share.svg", "./icons/ios-add.svg"];
 const ALLOWED = new Map(ASSETS.map(u => { const url = new URL(u, self.location.href); return [url.pathname, url.href]; }));
 ALLOWED.set(new URL("./privacy", self.location.href).pathname, new URL("./privacy.html", self.location.href).href);
 // Some hosts (e.g. Cloudflare Pages) redirect /x.html -> /x. A redirected response must not be served to a

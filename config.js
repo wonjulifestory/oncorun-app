@@ -1,12 +1,20 @@
 // 수정 배포마다 version을 올립니다. 화면 표시와 서비스워커 캐시가 이 값을 함께 사용합니다.
 // 온코런은 PWA(웹앱) 전용이에요. 아이폰·안드로이드 모두 홈 화면에 추가해 매년 계속 써요 (플레이스토어 앱 없음).
 globalThis.ONCORUN_CONFIG = {
-  version: "3.15",
+  version: "3.16",
   defaultTargetDate: "2026-11-07",
   venue: "연세대 신촌캠퍼스",
   // 주최 표기 출처: https://oncorun1885.com/ (2026-10-24 확인)
   organizers: ["연세암병원 암예방센터", "연세대학교 스포츠응용산업학과", "서대문구"],
   organizerLogos: ["img/organizer-yonsei-cancer.png", "img/organizer-yonsei-university.png", "img/organizer-seodaemun.png"],
+  donation: {
+    title: "연세암병원 암예방센터 발전기부금 (온코런)",
+    recipient: "연세대학교 의료원 발전기금사무국 (고유번호 110-82-00472)",
+    fundCode: "DHBD37",
+    url: "https://secure.donus.org/severance/pay/step1_direct?dontype=DHBD37&theme=DHBD37",
+    qrImage: "img/qr-donation.svg",
+    tel: "02-2228-1085"
+  },
   social: {
     instagramHandle: "@oncorun1885",
     instagramUrl: "https://www.instagram.com/oncorun1885/",

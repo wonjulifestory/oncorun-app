@@ -368,6 +368,21 @@ body.saverOn>.appTop,body.saverOn>main,body.saverOn>nav,body.saverOn>div:not(#sa
 .pastMyRecords strong{display:block;font-size:.875rem;color:#785614;margin-bottom:4px}
 .pastMyRecords p{margin:2px 0;color:#0f172a;font-weight:700}
 .pastLinks{text-align:center}
+.igDonateRow{width:100%;margin-top:4px}
+.igDonateBtn{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1.5px solid #bd9b51;background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);color:#00215D;font:inherit;font-size:.875rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px #bd9b5126}
+.igDonateBtn:active{transform:scale(.98)}
+.donationCard{border:2px solid #bd9b51;background:linear-gradient(180deg,#fffdf7 0%,#ffffff 100%);text-align:center;padding:18px 16px}
+.donationBadge{display:inline-block;padding:4px 12px;border-radius:999px;background:#00215D;color:#F3E5AB;font-size:.75rem;font-weight:800;margin-bottom:6px}
+.donationCard h3{font-size:1.1875rem;font-weight:900;color:#00215D;margin:4px 0 8px}
+.donationCard>.small{text-align:left;line-height:1.5;color:var(--ink)}
+.donationQrWrap{display:flex;flex-direction:column;align-items:center;gap:8px;margin:12px auto;padding:14px;background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;text-decoration:none;color:inherit;max-width:260px;box-shadow:0 4px 12px #00215D14}
+.donationQrImg{width:196px;height:196px;padding:6px;border:0}
+.donationQrHint{font-size:.75rem;font-weight:800;color:#0F4C9C}
+.donationMainBtn{background:linear-gradient(135deg,#00215D 0%,#0F4C9C 100%);color:#F3E5AB;border:1px solid #bd9b5180}
+.donationSafeNotice{margin:12px 0 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;text-align:left;display:flex;flex-direction:column;gap:5px}
+.donationSafeNotice>div{display:grid;grid-template-columns:74px 1fr;gap:8px;font-size:.8125rem;align-items:baseline}
+.donationSafeNotice dt{font-weight:800;color:var(--mut)}
+.donationSafeNotice dd{margin:0;font-weight:700;color:var(--ink);word-break:keep-all}
 
 /* @oncorun1885 Instagram Card — Yonsei Navy & Gold unified palette + accessible touch targets */
 .igCard{padding:16px;margin-top:12px;border:1px solid #d5dce6}

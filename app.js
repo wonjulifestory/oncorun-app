@@ -583,6 +583,13 @@
     }
   }
   function openTab(id) { if (id === "setup") return goHome(); closeHelp(); show(id); if (id === "records") renderHistory(); if (id === "settings") renderDeviceSettings(); if (id === "photos") renderPhotos(); if (id === "past") renderPastEvents(); }
+  function openDonationCard() {
+    openTab("past");
+    const card = $("donationCard");
+    if (card && typeof card.scrollIntoView === "function") setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+  }
+  if ($("homeDonateQrBtn")) $("homeDonateQrBtn").addEventListener("click", openDonationCard);
+  if ($("settingsDonateBtn")) $("settingsDonateBtn").addEventListener("click", openDonationCard);
   renderPastEvents();
   let photoRecords = [];
   function selectPhotoMode(finisher) {

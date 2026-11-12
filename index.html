@@ -128,6 +128,9 @@
         <button id="copyTagsBtn" class="igTagBtn" type="button">태그 복사 + 인스타</button>
         <a id="webHomeLink" class="igWebBtn" href="https://oncorun1885.com/" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a>
       </div>
+      <div class="igDonateRow">
+        <button id="homeDonateQrBtn" class="igDonateBtn" type="button" aria-label="연세암병원 암예방센터 발전기금 후원 QR 및 안내 보기">💛 암예방센터 발전기금 후원 (QR · 온라인 약정) ›</button>
+      </div>
     </div>
   </section>
 </section>
@@ -213,7 +216,8 @@
     <p class="small">휴대폰 전원을 끈 동안에는 위치를 기록할 수 없어요.</p>
   </section>
   <div class="card list">
-    <button class="row" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrCard"><span>📷 QR 코드</span><span class="more">›</span></button>
+    <button class="row" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrCard"><span>📷 앱 접속 QR 코드</span><span class="more">›</span></button>
+    <button class="row" type="button" id="settingsDonateBtn"><span>💛 암예방센터 발전기금 후원 QR</span><span class="more">›</span></button>
     <button class="row" type="button" data-help="install"><span>📲 홈 화면에 추가</span><span class="more">›</span></button>
     <button class="row" type="button" data-help="lock"><span>🔒 화면이 꺼지면</span><span class="more">›</span></button>
     <button class="row" type="button" data-help="faq"><span>❓ 자주 묻는 질문</span><span class="more">›</span></button>
@@ -344,6 +348,24 @@
     </div>
   </section>
   <div id="pastEventsList" class="pastEventsList" aria-label="역대 온코런 대회 목록"></div>
+  <section class="card donationCard" id="donationCard" aria-labelledby="donationH">
+    <span class="donationBadge">공식 지정기부처 · 법정기부금 세액공제</span>
+    <h3 id="donationH">💛 연세암병원 암예방센터 발전기부금 (온코런)</h3>
+    <p class="small">온코런은 암 예방 연구와 환자 지원을 위해 <b>연세대학교 의료원 발전기금사무국</b> 공식 온라인 후원 페이지로 연결됩니다. 아래 QR을 스캔하거나 버튼을 누르면 <b>‘연세암병원 암예방센터 발전기부금-온코런’</b> 지정 후원 창이 열립니다.</p>
+    <a class="donationQrWrap" id="donationQrLink" href="https://secure.donus.org/severance/pay/step1_direct?dontype=DHBD37&amp;theme=DHBD37" target="_blank" rel="noopener noreferrer" aria-label="연세암병원 암예방센터 발전기부금 공식 온라인 후원 페이지 열기">
+      <img class="qrImg donationQrImg" src="img/qr-donation.svg" alt="연세암병원 암예방센터 발전기부금 공식 후원 QR 코드" width="200" height="200">
+      <span class="donationQrHint">📱 카메라로 스캔하거나 터치하면 공식 후원 페이지로 이동해요</span>
+    </a>
+    <div class="igFootBtns">
+      <a id="donationLinkBtn" class="igTagBtn donationMainBtn" href="https://secure.donus.org/severance/pay/step1_direct?dontype=DHBD37&amp;theme=DHBD37" target="_blank" rel="noopener noreferrer">💛 공식 후원 페이지 바로가기 ↗</a>
+    </div>
+    <dl class="donationSafeNotice" aria-label="공식 기부처 안전 안내">
+      <div><dt>접수 기관</dt><dd>연세대학교 의료원 발전기금사무국 (고유번호 110-82-00472)</dd></div>
+      <div><dt>기부 항목</dt><dd>연세암병원 암예방센터 발전기부금-온코런 (코드 DHBD37)</dd></div>
+      <div><dt>세제 혜택</dt><dd>법정기부금 영수증 발급 (국세청 연말정산 간소화 자동 반영)</dd></div>
+      <div><dt>공식 도메인</dt><dd>secure.donus.org/severance · 문의 02-2228-1085</dd></div>
+    </dl>
+  </section>
   <section class="card pastLinks" aria-label="공식 채널 안내">
     <p class="small strong">현장 사진·릴스 영상과 대회 소식은 공식 채널에서 확인하실 수 있어요.</p>
     <div class="igFootBtns">
