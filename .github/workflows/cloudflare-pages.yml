@@ -48,10 +48,23 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy .wrangler/deploy-public --project-name=oncorun --branch=main
 
-      - name: Verify deployed version and QR asset
+      - name: Verify deployed version and QR assets (with edge propagation retry)
         shell: bash
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 "https://oncorun.pages.dev/config.js?commit=${GITHUB_SHA}" -o .wrangler/remote-config.js
+          for attempt in $(seq 1 12); do
+            ts="$(date +%s)-${attempt}"
+            if curl --fail --silent --show-error "https://oncorun.pages.dev/config.js?commit=${GITHUB_SHA}&t=${ts}" -o .wrangler/remote-config.js \
+              && cmp -s config.js .wrangler/remote-config.js \
+              && curl --fail --silent --show-error "https://oncorun.pages.dev/img/qr-oncorun.svg?commit=${GITHUB_SHA}&t=${ts}" -o .wrangler/remote-qr.svg \
+              && cmp -s img/qr-oncorun.svg .wrangler/remote-qr.svg \
+              && curl --fail --silent --show-error "https://oncorun.pages.dev/img/qr-donation.svg?commit=${GITHUB_SHA}&t=${ts}" -o .wrangler/remote-qr-donation.svg \
+              && cmp -s img/qr-donation.svg .wrangler/remote-qr-donation.svg; then
+              echo "Verified live edge assets on attempt ${attempt}"
+              exit 0
+            fi
+            echo "Waiting for Cloudflare Pages edge propagation (attempt ${attempt}/12)..."
+            sleep 5
+          done
+          echo "::error::Cloudflare Pages edge did not serve updated assets within 60s"
           cmp config.js .wrangler/remote-config.js
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 "https://oncorun.pages.dev/img/qr-oncorun.svg?commit=${GITHUB_SHA}" -o .wrangler/remote-qr.svg
-          cmp img/qr-oncorun.svg .wrangler/remote-qr.svg
+          exit 1
