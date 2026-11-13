@@ -1043,7 +1043,14 @@
  $("installBtnTop").addEventListener("click", doInstall); $("andInstallBtn").addEventListener("click", doInstall);
   $("installClose").addEventListener("click", () => { sessionStorage.setItem("oncorun.installDismissed", "1"); $("installBar").hidden = true; });
   setupPlatform();
-  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}));
+    if ("serviceWorker" in navigator) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !reloading && !S.running) { reloading = true; location.reload(); }
+    });
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}));
+  }
 
   // ---------- boot (resume an active session after reload) ----------
   fillNumFields(); renderSetup(); renderHistory();
