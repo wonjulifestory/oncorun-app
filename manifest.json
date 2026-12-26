@@ -1,9 +1,9 @@
 {
   "id": "./index.html?source=pwa",
-  "name": "온코런",
-  "short_name": "온코런",
-  "description": "걷기·달리기 시간을 재며 가벼운·중강도·고강도 운동을 몸으로 익히는 온코런 참가자용 앱",
-  "lang": "ko",
+  "name": "OncoRun",
+  "short_name": "OncoRun",
+  "description": "OncoRun participant app: time your walk or run and experience light, moderate, and vigorous exercise intensity.",
+  "lang": "en",
   "start_url": "./index.html?source=pwa",
   "scope": "./",
   "display": "standalone",

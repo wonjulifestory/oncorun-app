@@ -1,7 +1,7 @@
 // 온코런 2026 — offline cache (app shell, cache-first)
 importScripts("./config.js");
 const CACHE = `oncorun-pace-v${self.ONCORUN_CONFIG.version}`;
-const ASSETS = ["./", "./index.html", "./privacy.html", "./style.css", "./intensity.js", "./app.js", "./certificate.js", "./config.js", "./courses.js", "./map.js", "./manifest.json",
+const ASSETS = ["./", "./index.html", "./privacy.html", "./style.css", "./i18n.js", "./intensity.js", "./app.js", "./certificate.js", "./config.js", "./courses.js", "./map.js", "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
   "./img/course-walk.jpg", "./img/course-run.jpg", "./img/qr-oncorun.svg", "./img/qr-donation.svg", "./img/organizer-yonsei-cancer.png", "./img/organizer-yonsei-university.png", "./img/organizer-seodaemun.png", "./icons/avatar-walk.svg", "./icons/avatar-run.svg", "./icons/ios-share.svg", "./icons/ios-add.svg"];
 const ALLOWED = new Map(ASSETS.map(u => { const url = new URL(u, self.location.href); return [url.pathname, url.href]; }));

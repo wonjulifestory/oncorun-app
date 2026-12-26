@@ -28,7 +28,7 @@ jobs:
 
       - name: Validate JavaScript and prepare public files
         run: |
-          for file in app.js certificate.js config.js courses.js intensity.js map.js sw.js; do
+          for file in app.js certificate.js config.js courses.js i18n.js intensity.js map.js sw.js; do
             node --check "$file"
           done
           node tools/prepare-deploy.cjs

@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, '.wrangler', 'deploy-public');
 const files = [
   '_headers', '404.html', 'index.html', 'privacy.html', 'app.js',
-  'certificate.js', 'map.js', 'courses.js', 'intensity.js', 'config.js',
+  'certificate.js', 'i18n.js', 'map.js', 'courses.js', 'intensity.js', 'config.js',
   'style.css', 'manifest.json', 'sw.js'
 ];
 for (const folder of ['icons', 'img']) {

@@ -96,7 +96,8 @@
   CourseMap.prototype.render = function () {
     const C = this.course, el = this.el, im = C.c.img; while (el.firstChild) el.removeChild(el.firstChild);
     this.W = im.w; this.H = im.h; this.shown = null; this.target = null; this.anim = 0;
-    const s = svg("svg", { viewBox: `0 0 ${im.w} ${im.h}`, preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": `${C.c.name} 공식 코스 지도` }, el);
+    const ariaLbl = this.opts.ariaLabel || `${C.c.name} official course map`;
+    const s = svg("svg", { viewBox: `0 0 ${im.w} ${im.h}`, preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": ariaLbl }, el);
     this.svg = s; s.classList.add("av" + (["A", "B", "C"].includes(this.opts.theme) ? this.opts.theme : AVATAR_THEME));
     svg("image", { href: im.src, x: 0, y: 0, width: im.w, height: im.h, class: "mImg" }, s);
     const pts = C.px.map((p) => p.join(",")).join(" ");
@@ -141,10 +142,11 @@
     this.bibG = g; this.bibH = 34 + h;
     if (this.shown != null) this.draw(this.shown);
   };
-  // distance pill under the bib: metres (null = hide); faint = estimated ('약 1.2km')
+  // distance pill under the bib: metres (null = hide); faint = estimated ('~1.2km' / '약 1.2km')
   CourseMap.prototype.setKm = function (m, faint, timeText = "") {
     if (m == null || !isFinite(m)) { this.kmG.setAttribute("visibility", "hidden"); this.kmTxt = ""; return; }
-    const t = `${faint ? "약 " : ""}${(Math.max(0, m) / 1000).toFixed(1)}km`;
+    const estPre = (typeof window !== "undefined" && window.OncoI18n) ? window.OncoI18n.t("estPrefix") : "~";
+    const t = `${faint ? estPre : ""}${(Math.max(0, m) / 1000).toFixed(1)}km`;
     this.kmG.setAttribute("visibility", "visible"); this.kmG.classList.toggle("est", !!faint);
     if (t === this.kmTxt && timeText === this.timeT.textContent) return; this.kmTxt = t; this.kmT.textContent = t;
     this.timeT.textContent = timeText; this.timeT.setAttribute("visibility", timeText ? "visible" : "hidden");
@@ -175,7 +177,9 @@
       const zone = window.Intensity.ZONES[r.zone], color = zone ? zone.color : "#94a3b8", k = this.opts.scale || 1;
       const outline = svg("polyline", { points, class: "mSegment", stroke: "#fff", "stroke-width": 12 * k }, this.segments);
       const line = svg("polyline", { points, class: "mSegment", stroke: color, "stroke-width": 7 * k, "data-zone": r.zone || "unknown" }, this.segments);
-      svg("title", {}, line).textContent = `${r.name}: ${zone ? zone.label : "판정 불가"}`;
+      const unk = (typeof window !== "undefined" && window.OncoI18n) ? window.OncoI18n.t("zoneUnknown") : "Undetermined";
+      const sName = (typeof window !== "undefined" && window.OncoI18n) ? window.OncoI18n.stepName(r.name) : r.name;
+      svg("title", {}, line).textContent = `${sName}: ${zone ? zone.label : unk}`;
       if (progressive) {
         for (const node of [outline, line]) { node.setAttribute("pathLength", "1"); node.setAttribute("stroke-dasharray", "1 1"); }
         this.progressiveSegments.push({ from: a, to: b, nodes: [outline, line] });

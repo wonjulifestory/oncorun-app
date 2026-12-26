@@ -18,9 +18,9 @@
     return interp(WALK, kmh);
   }
   const ZONES = {
-    light: { key: "light", label: "경강도", short: "경강도", color: "#eab308", textColor: "#856000", factor: 0 },
-    moderate: { key: "moderate", label: "중강도", short: "중강도", color: "#15803d", factor: 1 },
-    vigorous: { key: "vigorous", label: "고강도", short: "고강도", color: "#c2410c", factor: 2 },
+    light: { key: "light", label: "Light", short: "Light", color: "#eab308", textColor: "#856000", factor: 0 },
+    moderate: { key: "moderate", label: "Moderate", short: "Moderate", color: "#15803d", factor: 1 },
+    vigorous: { key: "vigorous", label: "Vigorous", short: "Vigorous", color: "#c2410c", factor: 2 },
   };
   // Small tolerance avoids a boundary such as 6.8 km/h becoming 5.999999999999998 MET.
   function zoneFor(met) { return met + 1e-9 >= 6 ? ZONES.vigorous : met + 1e-9 >= 3 ? ZONES.moderate : ZONES.light; }

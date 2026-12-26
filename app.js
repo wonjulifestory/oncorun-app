@@ -2,12 +2,17 @@
 // 온코런 2026 — all data stays on the device (localStorage). No innerHTML/eval anywhere.
 (() => {
   const I = window.Intensity;
+  const L = window.OncoI18n;
+  const T = (k, v) => L.t(k, v);
   const $ = (id) => document.getElementById(id);
   $("appVersion").textContent = `v${window.ONCORUN_CONFIG.version}`;
-  $("appVersion").setAttribute("aria-label", `앱 버전 ${window.ONCORUN_CONFIG.version}`);
   $("appVersion").hidden = false;
   const K = { prefs: "oncorun.prefs.v1", hist: "oncorun.history.v1", active: "oncorun.active.v1" };
-  const COURSES = { walk: { key: "walk", label: "걷기 3.2km", km: 3.2, act: "walk" }, run: { key: "run", label: "뛰기 5km", km: 5, act: "run" } };
+  const courseLabel = (k) => T(k === "run" ? "runLabel" : "walkLabel");
+  const COURSES = {
+    walk: { key: "walk", get label() { return courseLabel("walk"); }, km: 3.2, act: "walk" },
+    run: { key: "run", get label() { return courseLabel("run"); }, km: 5, act: "run" }
+  };
 
   // ---------- safe DOM helper ----------
   function el(tag, props, ...kids) {
@@ -24,17 +29,19 @@
   const num = (v, lo, hi) => { const x = Number(v); return Number.isFinite(x) && x >= lo && x <= hi ? x : null; };
   const fmtTime = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(x).padStart(2, "0"); };
-  const fmtMin = (m) => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
   const f1 = (x) => (Math.round(x * 10 + 1e-6) / 10).toFixed(1);
 
   // ---------- prefs ----------
-  const prefs = Object.assign({ mode: "nowatch", course: "walk", weight: null, age: null, gps: true, keepScreenOn: false, bib: "" }, load(K.prefs, {}));
+  const prefs = Object.assign({ mode: "nowatch", course: "walk", weight: null, age: null, gps: true, keepScreenOn: false, bib: "", lang: "en" }, load(K.prefs, {}));
   // 등록번호(배번): optional, stored on this phone only (oncorun.prefs.v1), never sent anywhere
   const BIB_RE = /^[0-9A-Za-z-]{1,12}$/; const cleanBib = (v) => String(v || "").trim().replace(/\s+/g, "").toUpperCase().slice(0, 12);
   if (!BIB_RE.test(prefs.bib || "")) prefs.bib = "";
   if (!["walk","run"].includes(prefs.course)) prefs.course = "walk";
   if (!["light", "moderate", "vigorous"].includes(prefs.goal)) prefs.goal = "moderate";
+  if (!["en", "ko"].includes(prefs.lang)) prefs.lang = "en";
   if (!["A", "B", "C"].includes(prefs.avatar)) prefs.avatar = OncoMap.AVATAR_THEME; // 아바타 색 (노랑/라임/코랄), this phone only
+  L.setLang(prefs.lang);
+  $("appVersion").setAttribute("aria-label", T("appVersionAria", { ver: window.ONCORUN_CONFIG.version }));
   const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
   const defaultTargetDate = () => (window.ONCORUN_CONFIG && DATE_RE.test(window.ONCORUN_CONFIG.defaultTargetDate || "") ? window.ONCORUN_CONFIG.defaultTargetDate : "2026-11-07");
   if (!DATE_RE.test(prefs.targetDate || "")) prefs.targetDate = defaultTargetDate();
@@ -58,33 +65,35 @@
   // age/weight fields are filled from prefs ONCE (at start). Re-rendering never writes them back,
   // so a half-typed value (e.g. '5' on the way to '55') is never wiped.
   function fillNumFields() { $("age").value = prefs.age ?? ""; $("weight").value = prefs.weight ?? ""; }
-  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
   function parseTargetDate(str) {
     const m = DATE_RE.exec(str || "");
     if (!m) return parseTargetDate(defaultTargetDate());
     const [y, mo, d] = str.split("-").map(Number);
     const dt = new Date(y, mo - 1, d);
     dt.setHours(0, 0, 0, 0);
-    return { y, mo, d, dt, dow: WEEKDAYS[dt.getDay()] };
+    const wds = L.STR[L.getLang()].weekdays;
+    return { y, mo, d, dt, dow: wds[dt.getDay()] };
   }
   function activeEditionLabel() {
-    const { y } = parseTargetDate(prefs.targetDate);
-    const n = y - 2024;
-    return n >= 1 ? `제${n}회 온코런` : `${y} 온코런`;
+    return L.editionLabel(parseTargetDate(prefs.targetDate).y);
+  }
+  function currentVenue() {
+    const cfg = window.ONCORUN_CONFIG || {};
+    return L.isKo() ? (cfg.venue || "연세대 신촌캠퍼스") : (cfg.venueEn || cfg.venue || "Yonsei Univ. Sinchon Campus");
   }
   function renderDDay() {
-    const venue = (window.ONCORUN_CONFIG && window.ONCORUN_CONFIG.venue) || "연세대 신촌캠퍼스";
+    const venue = currentVenue();
     const { y, mo, d, dt, dow } = parseTargetDate(prefs.targetDate);
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const diffDays = Math.round((dt.getTime() - today.getTime()) / 86400000);
     const mm = String(mo).padStart(2, "0"), dd = String(d).padStart(2, "0");
-    if ($("brandTitle")) $("brandTitle").textContent = "온코런";
-    if ($("brandSub")) $("brandSub").textContent = `함께 걷고 달리는 암 예방 캠페인 · ${venue}`;
+    if ($("brandTitle")) $("brandTitle").textContent = T("brandTitle");
+    if ($("brandSub")) $("brandSub").textContent = T("brandSubFmt", { venue });
     if ($("targetDateInput") && document.activeElement !== $("targetDateInput")) $("targetDateInput").value = `${y}-${mm}-${dd}`;
     if ($("ddayDateText")) $("ddayDateText").textContent = `${mm}. ${dd} (${dow}) · ${venue}`;
     if ($("ddayStatus")) {
       clear($("ddayStatus"));
-      const msg = diffDays > 0 ? `목표 대회일까지 ${diffDays}일 남음` : diffDays === 0 ? "오늘이 바로 온코런 데이입니다! 🎉" : `함께해 주셔서 감사해요 🎉 · 다음 목표 날짜를 설정해 보세요`;
+      const msg = diffDays > 0 ? T("ddayDaysLeft", { n: diffDays }) : diffDays === 0 ? T("ddayToday") : T("ddayPast");
       $("ddayStatus").append(el("i", { class: "ddayDot", "aria-hidden": "true" }), msg);
     }
     if ($("ddayBadge")) {
@@ -95,15 +104,20 @@
     if ($("ddaySeasons")) {
       const box = $("ddaySeasons"); clear(box);
       const hist = load(K.hist, []).filter(h => h.completed !== false && h.km > 0 && h.seconds > 0);
-      box.append(el("span", { class: "ddaySeasonTitle" }, "매년 함께하는 온코런"));
+      box.append(el("span", { class: "ddaySeasonTitle" }, T("ddaySeasonTitle")));
       const pills = el("div", { class: "ddayPills" });
-      if (hist.length) pills.append(el("span", { class: "ddayPill done" }, `누적 완주 ${hist.length}회 ✓`));
-      pills.append(el("span", { class: "ddayPill active" }, diffDays === 0 ? "오늘 대회 당일" : `${mo}.${d}(${dow}) 목표`));
-      const pastBtn = el("button", { type: "button", class: "ddayPill linkPill", "aria-label": "지난 대회 내역 보기" }, "지난 대회 ›");
+      if (hist.length) pills.append(el("span", { class: "ddayPill done" }, T("ddayDoneCount", { n: hist.length })));
+      pills.append(el("span", { class: "ddayPill active" }, diffDays === 0 ? T("ddayTodayPill") : T("ddayTargetPill", { m: mo, d, dow })));
+      const pastBtn = el("button", { type: "button", class: "ddayPill linkPill", "aria-label": T("ddayPastBtnAria") }, T("ddayPastBtn"));
       pastBtn.addEventListener("click", (e) => { e.stopPropagation(); openTab("past"); });
       pills.append(pastBtn);
       box.append(pills);
     }
+  }
+  function currentTags() {
+    const soc = window.ONCORUN_CONFIG && window.ONCORUN_CONFIG.social;
+    const arr = soc && (L.isKo() ? soc.hashtags : (soc.hashtagsEn || soc.hashtags));
+    return Array.isArray(arr) && arr.length ? arr.join(" ") : (L.isKo() ? "#온코런 #온코런1885 #연세암병원" : "#OncoRun #OncoRun1885 #YonseiCancerCenter");
   }
   function renderInstagram() {
     const soc = window.ONCORUN_CONFIG && window.ONCORUN_CONFIG.social;
@@ -113,24 +127,26 @@
     if ($("igProfileLink")) $("igProfileLink").href = igUrl;
     if ($("webHomeLink")) $("webHomeLink").href = webUrl;
     if ($("igHandle") && soc.instagramHandle) $("igHandle").textContent = soc.instagramHandle;
-    const tags = Array.isArray(soc.hashtags) && soc.hashtags.length ? soc.hashtags.join(" ") : "#온코런 #온코런1885 #연세암병원";
-    if ($("igTagsText")) $("igTagsText").textContent = tags;
+    if ($("igTagsText")) $("igTagsText").textContent = currentTags();
     const list = $("igReelsList"); clear(list);
     for (const item of soc.highlights || []) {
+      const title = L.isKo() ? item.title : (item.titleEn || item.title);
+      const badge = L.isKo() ? item.badge : (item.badgeEn || item.badge);
+      const duration = L.isKo() ? item.duration : (item.durationEn || item.duration);
       const link = el("a", {
         class: `igReelItem theme-${item.theme || "navy"}`,
         href: safeUrl(item.url || igUrl),
         target: "_blank",
         rel: "noopener noreferrer",
-        "aria-label": `${item.title} (${item.badge}) 인스타그램 새 창에서 열기`
+        "aria-label": T("igOpenAria", { title, badge })
       },
         el("span", { class: "igReelTop" },
-          el("span", { class: "igReelBadge" }, item.badge || "Reels"),
-          el("span", { class: "igReelDur" }, item.duration || "▶")
+          el("span", { class: "igReelBadge" }, badge || "Reels"),
+          el("span", { class: "igReelDur" }, duration || "▶")
         ),
         el("span", { class: "igReelPlay", "aria-hidden": "true" }, item.id === "photo" ? "🏅" : "▶"),
         el("span", { class: "igReelBot" },
-          el("strong", { class: "igReelTitle" }, item.title || "온코런 소식"),
+          el("strong", { class: "igReelTitle" }, title || T("brandTitle")),
           el("span", { class: "igReelSub" }, item.sub || "@oncorun1885")
         )
       );
@@ -157,12 +173,12 @@
   if ($("copyTagsBtn")) {
     $("copyTagsBtn").addEventListener("click", async () => {
       const soc = window.ONCORUN_CONFIG && window.ONCORUN_CONFIG.social;
-      const tags = Array.isArray(soc.hashtags) && soc.hashtags.length ? soc.hashtags.join(" ") : "#온코런 #온코런1885 #연세암병원";
+      const tags = currentTags();
       const igUrl = (soc && soc.instagramUrl) || "https://www.instagram.com/oncorun1885/";
-      try { await navigator.clipboard.writeText(tags); toast(`해시태그 복사 완료! (${tags})`); } catch { toast(tags); }
-      const btn = $("copyTagsBtn"); btn.textContent = "✓ 복사됨 · 인스타 이동";
+      try { await navigator.clipboard.writeText(tags); toast(T("copyTagsToast", { tags })); } catch { toast(tags); }
+      const btn = $("copyTagsBtn"); btn.textContent = T("copyTagsDone");
       try { window.open(igUrl, "_blank", "noopener,noreferrer"); } catch {}
-      setTimeout(() => { btn.textContent = "태그 복사 + 인스타"; }, 2500);
+      setTimeout(() => { btn.textContent = T("copyTagsBtn"); }, 2500);
     });
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderDDay(); });
@@ -170,7 +186,7 @@
   renderInstagram();
   function renderHrRange() {
     const mx = hrMax();
-    $("hrRange").textContent = mx ? `최대 심박수 약 ${mx} · 중강도 ${Math.round(mx * 0.64)}~${Math.round(mx * 0.76)} · 고강도 ${Math.round(mx * 0.77)}+ bpm` : "나이를 넣으면 심박 구간이 보여요.";
+    $("hrRange").textContent = mx ? T("hrRangeFmt", { mx, mLo: Math.round(mx * 0.64), mHi: Math.round(mx * 0.76), vLo: Math.round(mx * 0.77) }) : T("hrRangeEmpty");
   }
   // ---------- course map (official course image + traced route, same-origin, offline) ----------
   const MAPS = {}; const geo = (key) => (MAPS[key] ||= new OncoMap.Course(window.ONCORUN_COURSES[key]));
@@ -185,9 +201,9 @@
     return goal === "light" ? 3.2 : goal === "vigorous" ? (previewCourse().act === "run" ? 8 : 7.2) : 5.1;
   };
   function mapReadout(prefix, meters, seconds, estimated = false, preview = false) {
-    $(prefix + "Distance").textContent = meters == null ? "–" : `${estimated ? "약 " : ""}${f1(meters / 1000)}km`;
+    $(prefix + "Distance").textContent = meters == null ? "–" : `${estimated ? T("estPrefix") : ""}${f1(meters / 1000)}km`;
     $(prefix + "Time").textContent = fmtTime(seconds);
-    $(prefix + "TimeLabel").textContent = preview ? "시작부터 (예상)" : "시작부터";
+    $(prefix + "TimeLabel").textContent = preview ? T("timeFromStartPreview") : T("timeFromStart");
   }
   function previewDistance(fraction, seconds = null) {
     const km = previewCourse().km * fraction;
@@ -223,12 +239,13 @@
     previewMap.setSegments([]); renderCourseSteps();
   }
   function demoZone() {
-    $("mapChip").textContent = "미리보기";
+    $("mapChip").textContent = T("mapPreviewChip");
     previewMap.ring.setAttribute("stroke", I.ZONES[DEMO.completed.at(-1)?.zone]?.color || "#94a3b8");
   }
-  function renderColorKey() {
-    const box = $("previewPace"); if (box.dataset.key === "colors") return;
-    box.dataset.key = "colors"; box.classList.add("colorKey"); clear(box);
+  function renderColorKey(force) {
+    const box = $("previewPace"); const sig = `colors:${L.getLang()}`;
+    if (!force && box.dataset.key === sig) return;
+    box.dataset.key = sig; box.classList.add("colorKey"); clear(box);
     for (const key of ["light", "moderate", "vigorous"]) {
       const z = I.ZONES[key]; box.append(el("span", { class: "colorSwatch", role: "img", title: z.label, "aria-label": z.label, style: { background: z.color } }));
     }
@@ -246,7 +263,7 @@
       previewMap.setSegments(S.posts || []);
       mapReadout("preview", est != null ? est / previewMap.course.len * S.course.km * 1000 : G.dist, elapsed(), est != null);
       renderColorKey();
-      const t = pos == null ? "측정 중 · 위치 찾는 중" : M.restored ? "마지막 확인 위치" : !fix ? "출발 위치" : est != null ? "● 내 위치 (추정)" : "● 내 위치";
+      const t = pos == null ? T("mapLiveChipWait") : M.restored ? T("mapLiveChipRestored") : !fix ? T("mapLiveChipStart") : est != null ? T("mapLiveChipEst") : T("mapLiveChip");
       if (chip.textContent !== t) chip.textContent = t; chip.className = "chip live"; return;
     }
     chip.className = "chip"; sv.classList.add("mDemo");
@@ -263,35 +280,37 @@
   // home: one-line summary of 운동 설정 (opens the tab)
   function renderExSum() {
     const c = S.running ? S.course : course(), goal = `🎯 ${I.ZONES[S.running ? S.goal : prefs.goal].label} · ${targetText(c, S.running ? S.goal : prefs.goal)}`;
-    const t = [goal, prefs.mode === "watch" ? "⌚ 워치 있음" : "📱 휴대폰만"].join(" · ");
-    $("exSumText").textContent = t; $("exSummary").setAttribute("aria-label", `운동 설정 열기 · ${t.replace(/[🎯⌚📱]\s?/gu, "")}`);
+    const t = [goal, prefs.mode === "watch" ? T("modeWatch") : T("modeNoWatch")].join(" · ");
+    $("exSumText").textContent = t; $("exSummary").setAttribute("aria-label", T("exSumAria", { summary: t.replace(/[🎯⌚📱]\s?/gu, "") }));
   }
-  function renderPreview() {
-    const c = previewCourse(); if (previewKey === c.key) return previewSync(); previewKey = c.key;
-    demoStop(); DEMO.phase = 0; DEMO.lap = -1; DEMO.segments = []; DEMO.completed = []; // new course → lap starts at START
-    previewMap = new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act, scale: 2.8, padAvatar: true, theme: prefs.avatar }); previewBib();
-    $("courseTitle").textContent = `${c.label} 공식 코스`;
+  function renderPreview(force) {
+    const c = previewCourse();
+    $("courseTitle").textContent = T("officialCourse", { course: c.label });
+    if (!force && previewKey === c.key) { renderCourseSteps(); return previewSync(); }
+    previewKey = c.key;
+    demoStop(); if (!force) { DEMO.phase = 0; DEMO.lap = -1; DEMO.segments = []; DEMO.completed = []; }
+    previewMap = new OncoMap.CourseMap($("mapPreview"), geo(c.key), { act: c.act, scale: 2.8, padAvatar: true, theme: prefs.avatar, ariaLabel: T("officialCourseMapAria", { course: c.label }) }); previewBib();
     renderCourseSteps();
   }
   function renderCourseSteps() {
     const c = previewCourse(), speed = demoSpeed(), posts = S.running ? S.posts || [] : DEMO.completed, list = $("courseSteps");
-    const signature = JSON.stringify([c.key, speed, S.running, posts.map(p => [p.name, p.seconds, p.zone])]);
+    const signature = JSON.stringify([L.getLang(), c.key, speed, S.running, posts.map(p => [p.name, p.seconds, p.zone])]);
     if (list.dataset.signature === signature) return;
     list.dataset.signature = signature; clear(list);
     const steps = geo(c.key).postDistances(c.key);
     for (const [index, step] of steps.entries()) {
-      const name = step.name.replace(/^START\((.*)\)$/, "출발 · $1").replace(/^FINISH\((.*)\)$/, "도착 · $1");
+      const name = L.stepName(step.name);
       const recorded = index > 0 ? posts.find(p => p.name === step.name) : null;
       const zone = I.ZONES[recorded?.zone];
       const seconds = recorded ? recorded.seconds : step.km == null ? null : step.km / speed * 3600;
       const time = seconds == null ? "–" : fmtTime(seconds);
-      const distance = step.km == null ? "미정" : `${step.km.toFixed(2)}km`;
+      const distance = step.km == null ? T("stepDistUndecided") : `${step.km.toFixed(2)}km`;
       list.append(el("li", { "data-zone": zone?.key || "", style: { color: zone ? zone.textColor || zone.color : "" } },
         el("span", { class: "stepName" }, `${index + 1}. ${name}`),
-        el("span", { class: "stepStats" }, el("b", { class: "stepDistance", "aria-label": `출발부터 누적 거리 ${distance}` }, distance),
-          el("span", { class: `stepArrival${recorded ? " recorded" : ""}`, "aria-label": `${recorded ? S.running ? "실제 기록" : "미리보기 도착" : "예상 도착"} ${time}` }, `${recorded ? S.running ? "기록 " : "예시 " : ""}${time}`))));
+        el("span", { class: "stepStats" }, el("b", { class: "stepDistance", "aria-label": T("stepDistAria", { d: distance }) }, distance),
+          el("span", { class: `stepArrival${recorded ? " recorded" : ""}`, "aria-label": recorded ? (S.running ? T("stepRecAria", { t: time }) : T("stepDemoAria", { t: time })) : T("stepEstAria", { t: time }) }, `${recorded ? (S.running ? T("stepRecLabel") : T("stepDemoLabel")) : ""}${time}`))));
     }
-    $("courseStepNote").textContent = `출발부터 누적 · 지도상 추정 거리\n${speed}km/h 기준 예상 도착 (분:초 / 시:분:초)${S.running ? " · 기록은 실제 도착시간" : ""}`;
+    $("courseStepNote").textContent = T("courseStepNote", { speed, live: S.running ? T("courseStepNoteLive") : "" });
   }
   if ("IntersectionObserver" in window) new IntersectionObserver((es) => { DEMO.vis = es[es.length - 1].isIntersecting; previewSync(); }).observe($("mapPreview"));
   document.addEventListener("visibilitychange", () => previewSync());
@@ -299,7 +318,7 @@
   const M = { view: null, prev: null, trail: [], snap: null, off: false, fixAt: 0, hasFix: false, restored: false };
   function mapStart(resume) {
     const c = S.course; if (!c.key) c.key = c.act === "run" ? "run" : "walk";
-    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true, fullCourse: true, scale: 1.25, padAvatar: true, bib: prefs.bib, theme: prefs.avatar });
+    M.view = new OncoMap.CourseMap($("mapLive"), geo(c.key), { act: c.act, live: true, fullCourse: true, scale: 1.25, padAvatar: true, bib: prefs.bib, theme: prefs.avatar, ariaLabel: T("officialCourseMapAria", { course: courseLabel(c.key) }) });
     if (!resume) { M.prev = 0; M.fixAt = 0; M.hasFix = false; M.restored = false; }
     else {
       if (!(typeof M.prev === "number" && Number.isFinite(M.prev) && M.prev >= 0 && M.prev <= M.view.course.len)) M.prev = null;
@@ -329,11 +348,11 @@
     mapReadout("liveMap", est != null ? est / C.len * S.course.km * 1000 : G.dist, elapsed(), est != null);
     $("mapOff").hidden = !(haveFix && M.off);
     if (!haveFix || M.restored) {
-      const place = M.restored ? "마지막 확인 위치 표시" : pos == null ? "현재 위치 확인 필요" : "출발 위치 표시";
-      $("mapProg").textContent = `${place} · ${S.gps && G.id != null ? "GPS 신호를 찾는 중" : "GPS 꺼짐"}`; return;
+      const place = M.restored ? T("placeRestored") : pos == null ? T("placeNeedFix") : T("placeStart");
+      $("mapProg").textContent = `${place} · ${S.gps && G.id != null ? T("gpsSearchingShort") : T("gpsOffShort")}`; return;
     }
     const frac = Math.max(0, Math.min(1, (pos ?? 0) / C.len));
-    $("mapProg").textContent = `${est != null ? "약 " : ""}${f1(frac * S.course.km)} / ${S.course.km}km · ${Math.round(frac * 100)}%${est != null ? " (추정)" : ""}`;
+    $("mapProg").textContent = `${est != null ? T("estPrefix") : ""}${f1(frac * S.course.km)} / ${S.course.km}km · ${Math.round(frac * 100)}%${est != null ? T("estSuffix") : ""}`;
   }
   const toggleBig = (on) => { $("mapWrap").classList.toggle("big", on); $("mapClose").hidden = !on; document.body.style.overflow = on ? "hidden" : ""; if (M.view) M.view.setBig(on); };
   const togglePreview = (on) => { $("mapCard").classList.toggle("big", on); $("previewClose").hidden = !on; $("previewExpand").setAttribute("aria-expanded", String(on)); document.body.style.overflow = on ? "hidden" : ""; };
@@ -348,24 +367,25 @@
   function renderTarget() {
     renderPreview(); renderExSum();
     const c = course(), box = $("targetCard"); clear(box);
-    box.append(el("div", { class: "tHead" }, el("span", null, `🎯 ${I.ZONES[prefs.goal].label} 목표`), el("b", null, c.label)));
-    box.append(el("p", { class: "strong", id: "targetDuration" }, `완주 ${targetText(c, prefs.goal)}`));
-    box.append(el("p", { class: "small" }, "일시정지를 제외한 운동시간 기준 · 개인 체력과 경사에 따라 실제 강도는 달라요."));
-    if (c.act === "run") box.append(el("p", { class: "small" }, "5km 코스도 천천히 걷는 구간은 걷기 속도로 계산해요."));
+    box.append(el("div", { class: "tHead" }, el("span", null, T("targetHeadFmt", { zone: I.ZONES[prefs.goal].label })), el("b", null, c.label)));
+    box.append(el("p", { class: "strong", id: "targetDuration" }, T("targetFinishFmt", { range: targetText(c, prefs.goal) })));
+    box.append(el("p", { class: "small" }, T("targetDisclaimer")));
+    if (c.act === "run") box.append(el("p", { class: "small" }, T("targetRunWalkNote")));
     const { moderateFrom, vigorousFrom } = I.zoneSpeeds(c.act);
-    const rows = [["light", `${moderateFrom}km/h 미만`], ["moderate", `${moderateFrom} 이상~${vigorousFrom} 미만 km/h`], ["vigorous", `${vigorousFrom}km/h 이상`]];
-    box.append(el("p", { class: "small" }, "속도에 따른 강도 추정"));
+    const rows = [["light", T("spdUnder", { v: moderateFrom })], ["moderate", T("spdRange", { lo: moderateFrom, hi: vigorousFrom })], ["vigorous", T("spdOver", { v: vigorousFrom })]];
+    box.append(el("p", { class: "small" }, T("targetSpeedTitle")));
     for (const [z, speed] of rows) box.append(el("div", { class: "row" }, el("span", null, el("i", { class: "dot", style: { background: I.ZONES[z].color } }), I.ZONES[z].label), el("b", null, speed)));
   }
   const durationText = (s) => {
     s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
-    return `${h ? h + "시간 " : ""}${m ? m + "분 " : ""}${sec ? sec + "초" : ""}`.trim() || "0초";
+    if (L.isKo()) return `${h ? h + "시간 " : ""}${m ? m + "분 " : ""}${sec ? sec + "초" : ""}`.trim() || "0초";
+    return `${h ? h + "h " : ""}${m ? m + "m " : ""}${sec ? sec + "s" : ""}`.trim() || "0s";
   };
   function targetText(c, goal) {
     const t = I.targetTime(c.act, c.km, goal);
-    if (t.max == null) return `${durationText(Math.floor(t.min) + 1)} 이상`;
-    if (goal === "vigorous") return `${durationText(Math.floor(t.max))} 이내`;
-    return `${durationText(Math.floor(t.min) + 1)}~${durationText(Math.floor(t.max))}`;
+    if (t.max == null) return T("durOver", { d: durationText(Math.floor(t.min) + 1) });
+    if (goal === "vigorous") return T("durUnder", { d: durationText(Math.floor(t.max)) });
+    return T("durRange", { lo: durationText(Math.floor(t.min) + 1), hi: durationText(Math.floor(t.max)) });
   }
   document.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => {
     prefs.goal = b.dataset.goal; savePrefs();
@@ -388,36 +408,36 @@
     return { name, seconds, duration, along, from, to: along, km, zone, gaps: G.gaps, finish: isFinish };
   }
   function fillPostList(node, posts) {
-    const signature = JSON.stringify(posts); if (node.dataset.posts === signature) return;
+    const signature = JSON.stringify([L.getLang(), posts]); if (node.dataset.posts === signature) return;
     node.dataset.posts = signature; clear(node);
     for (const [i, p] of posts.entries()) {
-      const z = I.ZONES[p.zone], label = z ? z.label : "판정 불가";
+      const z = I.ZONES[p.zone], label = z ? z.label : T("zoneUnknown"), pName = L.stepName(p.name);
       node.append(el("li", { style: { borderColor: z ? z.color : "#94a3b8" } },
-        el("b", { title: label, "aria-label": `${p.name} · ${label}`, style: { color: z ? z.textColor || z.color : "#475569" } }, `${i + 1}. ${p.name}`),
-        el("small", null, `시작부터 ${fmtTime(p.seconds)} · 구간 ${fmtTime(p.duration)}`),
-        el("small", null, p.km != null ? `지도상 약 ${p.km.toFixed(2)}km${z ? " · 속도 기준 추정" : " · 위치·시간 확인 부족"}` : "구간 거리 확인 불가")));
+        el("b", { title: label, "aria-label": `${pName} · ${label}`, style: { color: z ? z.textColor || z.color : "#475569" } }, `${i + 1}. ${pName}`),
+        el("small", null, T("postSplitFmt", { total: fmtTime(p.seconds), split: fmtTime(p.duration) })),
+        el("small", null, p.km != null ? (z ? T("postDistEst", { km: p.km.toFixed(2) }) : T("postDistLow", { km: p.km.toFixed(2) })) : T("postDistNone"))));
     }
   }
   function renderPosts() {
     if (!S.running) return;
     const posts = S.posts || [], next = postNames()[posts.length];
-    $("liveTarget").textContent = `${I.ZONES[S.goal].label} 목표 · ${S.course.label} 완주 ${targetText(S.course, S.goal)}`;
-    $("postArrive").textContent = next ? `${posts.length + 1}. ${next} 도착 기록` : "모든 post 기록 완료 · 도착 후 ‘완주’를 누르세요";
+    $("liveTarget").textContent = T("liveTargetFmt", { goal: I.ZONES[S.goal].label, course: courseLabel(S.course.key || S.course.act), range: targetText(S.course, S.goal) });
+    $("postArrive").textContent = next ? T("postArriveBtn", { n: posts.length + 1, name: L.stepName(next) }) : T("postAllDone");
     $("postArrive").disabled = S.paused || !next;
     $("postUndo").hidden = posts.length === 0;
-    $("postStatus").textContent = S.paused ? "일시정지 중 · 재개 후 기록할 수 있어요." : posts.length ? `${posts.length}개 post 기록 완료` : "첫 post부터 순서대로 기록해 주세요.";
+    $("postStatus").textContent = S.paused ? T("postStatusPaused") : posts.length ? T("postStatusCount", { n: posts.length }) : T("postStatusFirst");
     fillPostList($("postList"), posts);
   }
   $("postArrive").addEventListener("click", () => {
     if (!S.running || S.paused) return;
     const next = postNames()[(S.posts || []).length], seconds = elapsed();
     if (!next) return;
-    if (seconds - (S.posts.at(-1)?.seconds || 0) < 5) { $("postStatus").textContent = "직전 기록과 너무 가까워요. 실제 도착한 지점에서 기록해 주세요."; return; }
-    if (!confirm(`${next}에 도착하셨나요? 현재 운동시간으로 post를 기록합니다.`)) return;
+    if (seconds - (S.posts.at(-1)?.seconds || 0) < 5) { $("postStatus").textContent = T("postTooClose"); return; }
+    if (!confirm(T("postConfirm", { name: L.stepName(next) }))) return;
     S.posts.push(makePost(next, seconds)); persistActive(); mapInfo(); renderPosts();
   });
   $("postUndo").addEventListener("click", () => {
-    if (!S.running || !S.posts.length || !confirm("마지막 post 기록을 취소할까요?")) return;
+    if (!S.running || !S.posts.length || !confirm(T("postUndoConfirm"))) return;
     S.posts.pop(); persistActive(); mapInfo(); renderPosts();
   });
   document.querySelectorAll("[data-avatar]").forEach((b) => b.addEventListener("click", () => { prefs.avatar = b.dataset.avatar; savePrefs();
@@ -456,7 +476,7 @@
     const v = num(bpm, 30, 230); if (!v) return false;
     hr.bpm = Math.round(v); hr.at = Date.now(); hr.src = src; if (S.running) { hr.sum += hr.bpm; hr.n++; } renderHr(); return true;
   }
-  $("hrSave").addEventListener("click", () => { const inp = $("hrManual"); if (setHr(inp.value, "manual")) inp.value = ""; else alert("심박수는 30~230 사이 숫자로 넣어 주세요."); });
+  $("hrSave").addEventListener("click", () => { const inp = $("hrManual"); if (setHr(inp.value, "manual")) inp.value = ""; else alert(T("hrInvalidAlert")); });
   $("hrManual").addEventListener("input", (e) => cleanNum(e.target, 3, false));
   $("hrManual").addEventListener("keydown", (e) => { if (e.key === "Enter") $("hrSave").click(); });
   function renderHr() {
@@ -466,8 +486,8 @@
     $("hrNum").textContent = hr.bpm && !stale ? hr.bpm : "–";
     const z = hr.bpm && !stale ? hrZone(hr.bpm) : null, zb = $("hrZone");
     zb.className = "hrZone" + (z ? " " + z.zone.key : "");
-    zb.textContent = z ? `${z.zone.label} · ${Math.round(z.pct)}%` : hrMax() ? "–" : "나이 입력 필요";
-    $("hrSrc").textContent = hr.bpm ? `직접 입력 · ${fmtTime((Date.now() - hr.at) / 1000)} 전` : "워치 화면의 심박수를 보고 입력하세요. (워치 자동 연결은 안 돼요)";
+    zb.textContent = z ? `${z.zone.label} · ${Math.round(z.pct)}%` : hrMax() ? "–" : T("hrNeedAge");
+    $("hrSrc").textContent = hr.bpm ? T("hrSrcManual", { t: fmtTime((Date.now() - hr.at) / 1000) }) : T("hrSrcDefault");
   }
 
   const NATIVE = () => !!(window.OncorunNative && window.OncorunNative.isNative);
@@ -483,10 +503,11 @@
   const wantWake = () => S.running && (NATIVE() || SV.on || (!S.paused && prefs.keepScreenOn));
   function renderDeviceSettings() {
     $("keepScreenOn").checked = !!prefs.keepScreenOn;
-    $("screenOnStatus").textContent = !prefs.keepScreenOn ? "꺼짐 · 휴대폰의 자동 잠금 설정을 따라요."
-      : !("wakeLock" in navigator) ? "이 브라우저는 화면 켜짐 유지를 지원하지 않아요."
-      : wake && !wake.released ? "화면 켜짐 유지 중 · 배터리 사용량이 늘 수 있어요."
-      : wakeIssue || (S.running && !S.paused ? "화면 켜짐 유지를 요청해요. 기기 상태에 따라 해제될 수 있어요." : "운동을 시작하거나 재개하면 화면 켜짐 유지를 요청해요.");
+    $("screenOnStatus").textContent = !prefs.keepScreenOn ? T("screenOffStatus")
+      : !("wakeLock" in navigator) ? T("screenNoWake")
+      : wake && !wake.released ? T("screenActive")
+      : wakeIssue ? T(wakeIssue)
+      : (S.running && !S.paused ? T("screenReqRun") : T("screenReqIdle"));
     renderSaverWake();
   }
   $("keepScreenOn").addEventListener("change", async (e) => {
@@ -507,11 +528,11 @@
         sentinel.addEventListener("release", () => {
           if (wake !== sentinel) return;
           wake = null; $("wakeBadge").hidden = true;
-          if ((prefs.keepScreenOn || SV.on) && S.running) wakeIssue = "화면 켜짐 유지가 해제됐어요. 앱으로 돌아오거나 설정을 다시 켜 주세요.";
+          if ((prefs.keepScreenOn || SV.on) && S.running) wakeIssue = "screenReleased";
           renderDeviceSettings();
         });
         renderDeviceSettings(); return true;
-      } catch { wakeIssue = "화면 켜짐 유지를 사용할 수 없어요. 기기의 절전 설정을 확인해 주세요."; renderDeviceSettings(); return false; }
+      } catch { wakeIssue = "screenFailed"; renderDeviceSettings(); return false; }
       finally { wakePending = null; }
     })();
     return wakePending;
@@ -524,17 +545,17 @@
     const now = Date.now(), gap = lastSeen ? now - lastSeen : 0; lastSeen = now;
     if (!S.running || S.paused || BG_GPS() || gap < 30000) return;
     const n = Math.max(1, Math.round(gap / 60000));
-    $("gapText").textContent = `🔒 화면이 잠겨 있던 약 ${n}분 동안은 실시간 속도 대신 전체 시간으로 강도를 계산해요. 시간은 그대로 재고 있어요.`;
+    $("gapText").textContent = T("gapLocked", { n });
     $("gapNote").hidden = false;
-    if (S.gps && G.id != null) { G.startedAt = now; G.ok = false; $("gpsStatus").textContent = "GPS 다시 찾는 중 · 시간은 계속"; }
+    if (S.gps && G.id != null) { G.startedAt = now; G.ok = false; $("gpsStatus").textContent = T("gpsRefinding"); }
   }
   $("gapClose").addEventListener("click", () => { $("gapNote").hidden = true; });
   function lockNoteText() {
-    if (BG_GPS()) return ["🔒 화면이 잠겨도 측정이 계속돼요.", "휴대폰을 주머니에 넣어도 괜찮아요. 알림창에 ‘측정 중’이 보여요."];
-    if (prefs.keepScreenOn) return ["화면 켜짐 유지를 요청해요", "전원 버튼으로 잠그면 GPS가 멈출 수 있어요. 화면을 다시 켜면 시간은 이어서 계산해요."];
+    if (BG_GPS()) return [T("lockBgTitle"), T("lockBgText")];
+    if (prefs.keepScreenOn) return [T("lockKeepTitle"), T("lockKeepText")];
     // web (iPhone Safari and Android Chrome alike): the browser pauses GPS while the screen is off → 잠금 모드
-    if (/Android/i.test(navigator.userAgent || "")) return ["🔒 잠그고 주머니에 넣어도 돼요", "안드로이드 크롬도 화면이 꺼지면 GPS가 잠시 멈춰요. 위치는 흐리게 짐작해요 · 결승선에서 🏁 완주"];
-    return ["🔒 잠그고 주머니에 넣어도 돼요", "시간은 계속 재요 · 결승선에서 🏁 완주"];
+    if (/Android/i.test(navigator.userAgent || "")) return [T("lockAndTitle"), T("lockAndText")];
+    return [T("lockIosTitle"), T("lockIosText")];
   }
 
   const TABS = ["setup", "exercise", "records", "photos", "past", "settings"];
@@ -553,33 +574,43 @@
     clear(box);
     const events = (window.ONCORUN_CONFIG && Array.isArray(window.ONCORUN_CONFIG.pastEvents)) ? window.ONCORUN_CONFIG.pastEvents : [];
     const hist = load(K.hist, []).filter(h => h.completed !== false && h.km > 0 && h.seconds > 0);
+    const ko = L.isKo(), loc = ko ? "ko-KR" : "en-US";
     for (const ev of events) {
       const myRecs = hist.filter(h => new Date(h.date).getFullYear() === ev.year);
+      const evTitle = ko ? ev.title : (ev.titleEn || ev.title);
+      const evSlogan = ko ? ev.slogan : (ev.sloganEn || ev.slogan);
+      const evDate = ko ? ev.date : (ev.dateEn || ev.date);
+      const evVenue = ko ? ev.venue : (ev.venueEn || ev.venue);
+      const evCourses = ko ? ev.courses : (ev.coursesEn || ev.courses);
+      const evPart = ko ? ev.participants : (ev.participantsEn || ev.participants);
+      const evDon = ko ? ev.donation : (ev.donationEn || ev.donation);
+      const evHighlights = ko ? (ev.highlights || []) : (ev.highlightsEn || ev.highlights || []);
       const head = el("div", { class: "pastCardHead" },
         el("div", { class: "pastTitleWrap" },
-          el("span", { class: "pastYearBadge" }, `${ev.year} · 제${ev.edition}회`),
-          el("h3", { class: "pastCardTitle" }, ev.title),
-          ev.slogan ? el("p", { class: "pastSlogan" }, `“${ev.slogan}”`) : null
+          el("span", { class: "pastYearBadge" }, T("pastYearBadge", { year: ev.year, n: ev.edition, ord: L.ordinal(ev.edition) })),
+          el("h3", { class: "pastCardTitle" }, evTitle),
+          evSlogan ? el("p", { class: "pastSlogan" }, `“${evSlogan}”`) : null
         ),
-        myRecs.length ? el("span", { class: "pastMyBadge" }, `나의 완주 ${myRecs.length}회 ✓`) : null
+        myRecs.length ? el("span", { class: "pastMyBadge" }, T("pastMyBadge", { n: myRecs.length })) : null
       );
       const meta = el("dl", { class: "pastMeta" },
-        el("div", null, el("dt", null, "개최 일시"), el("dd", null, ev.date)),
-        el("div", null, el("dt", null, "개최 장소"), el("dd", null, ev.venue)),
-        el("div", null, el("dt", null, "공식 코스"), el("dd", null, ev.courses)),
-        el("div", null, el("dt", null, "참가 규모"), el("dd", null, ev.participants)),
-        el("div", null, el("dt", null, "기부 및 후원"), el("dd", null, ev.donation))
+        el("div", null, el("dt", null, T("pastDtDate")), el("dd", null, evDate)),
+        el("div", null, el("dt", null, T("pastDtVenue")), el("dd", null, evVenue)),
+        el("div", null, el("dt", null, T("pastDtCourses")), el("dd", null, evCourses)),
+        el("div", null, el("dt", null, T("pastDtPart")), el("dd", null, evPart)),
+        el("div", null, el("dt", null, T("pastDtDon")), el("dd", null, evDon))
       );
       const ul = el("ul", { class: "bullets pastBullets" });
-      for (const line of ev.highlights || []) ul.append(el("li", null, line));
+      for (const line of evHighlights) ul.append(el("li", null, line));
       let myBox = null;
       if (myRecs.length) {
-        myBox = el("div", { class: "pastMyRecords" }, el("strong", null, `🏅 이 기기에 저장된 ${ev.year}년 완주 기록`));
+        myBox = el("div", { class: "pastMyRecords" }, el("strong", null, T("pastMyRecsH", { year: ev.year })));
         for (const r of myRecs.slice(0, 3)) {
-          myBox.append(el("p", { class: "small" }, `${new Date(r.date).toLocaleDateString("ko-KR")} · ${r.label} · ${fmtTime(r.seconds)}`));
+          const rLbl = r.act ? courseLabel(r.act) : String(r.label);
+          myBox.append(el("p", { class: "small" }, `${new Date(r.date).toLocaleDateString(loc)} · ${rLbl} · ${fmtTime(r.seconds)}`));
         }
       }
-      box.append(el("article", { class: "card pastCard", "data-edition": String(ev.edition) }, head, meta, el("h4", { class: "pastSubH" }, "주요 내용 및 의의"), ul, myBox));
+      box.append(el("article", { class: "card pastCard", "data-edition": String(ev.edition) }, head, meta, el("h4", { class: "pastSubH" }, T("pastSubH")), ul, myBox));
     }
   }
   function openTab(id) { if (id === "setup") return goHome(); closeHelp(); show(id); if (id === "records") renderHistory(); if (id === "settings") renderDeviceSettings(); if (id === "photos") renderPhotos(); if (id === "past") renderPastEvents(); }
@@ -601,14 +632,15 @@
     $("photoCertificateSlot").append($("certificatePanel"));
     if (finisher) {
       const rec = photoRecords[Number($("photoFinishRecord").value)];
-      window.OncoCertificate.show(rec || { preview: true, date: Date.now(), label: "완주 코스가 표시돼요" });
+      window.OncoCertificate.show(rec || { preview: true, date: Date.now(), label: T("photoPreviewCourse") });
     }
     else window.OncoCertificate.show({ kind: "participation", date: Date.now(), editionYear: parseTargetDate(prefs.targetDate).y, label: activeEditionLabel(), bib: prefs.bib });
   }
   function renderPhotos() {
     photoRecords = load(K.hist, []).filter(h => h.completed !== false && h.km > 0 && h.seconds > 0);
     clear($("photoFinishRecord"));
-    photoRecords.forEach((h, i) => $("photoFinishRecord").append(el("option", { value: String(i) }, `${new Date(h.date).toLocaleDateString("ko-KR")} · ${h.label} · ${fmtTime(h.seconds)}`)));
+    const loc = L.isKo() ? "ko-KR" : "en-US";
+    photoRecords.forEach((h, i) => $("photoFinishRecord").append(el("option", { value: String(i) }, `${new Date(h.date).toLocaleDateString(loc)} · ${h.act ? courseLabel(h.act) : h.label} · ${fmtTime(h.seconds)}`)));
     $("photoFinishRecord").disabled = !photoRecords.length;
     $("photoFinishRecord").closest("label").hidden = !photoRecords.length;
     $("photoFinishEmpty").hidden = !!photoRecords.length;
@@ -645,22 +677,22 @@
   function renderBanner() {
     const on = S.running && $("live").hidden;
     $("runBanner").hidden = !on; document.body.classList.toggle("measuringAway", on);
-    const sb = $("startBtn"), lbl = S.running ? "● 측정 화면" : "시작";
+    const sb = $("startBtn"), lbl = S.running ? T("resumeBtn") : T("startBtn");
     if (sb.textContent !== lbl) sb.textContent = lbl; sb.classList.toggle("resume", S.running); $("startNote").hidden = !S.running;
     if (!on) return;
-    $("rbCourse").textContent = `${S.course.label}${S.paused ? " · 일시정지" : ""}`;
+    $("rbCourse").textContent = `${courseLabel(S.course.key || S.course.act)}${S.paused ? T("pausedSuffix") : ""}`;
     $("rbTime").textContent = fmtTime(elapsed());
-    $("rbDist").textContent = S.gps ? `${f1(G.dist / 1000)}km` : "GPS 꺼짐";
+    $("rbDist").textContent = S.gps ? `${f1(G.dist / 1000)}km` : T("gpsOffShort");
   }
   function backToLive() {
     if (!S.running) return;
     togglePreview(false); show("live"); render(); mapInfo(); persistActive(); $("backBtn").focus();
   }
   $("runBanner").addEventListener("click", backToLive);
-  function renderLiveCourse() { $("liveCourse").textContent = `${S.course.label} · ${S.mode === "watch" ? "⌚ 워치 있음" : "📱 워치 없음"}`; }
+  function renderLiveCourse() { $("liveCourse").textContent = `${courseLabel(S.course.key || S.course.act)} · ${S.mode === "watch" ? T("modeWatchShort") : T("modeNoWatchShort")}`; }
   function start(resume) {
     if (!resume && S.running) return backToLive(); // one session at a time: never start a second course on top
-    if (!resume) Object.assign(S, { running: true, paused: false, startTs: Date.now(), accMs: 0, segStart: Date.now(), course: course(), mode: prefs.mode, gps: !!prefs.gps, away: false }), (hr.sum = 0), (hr.n = 0), (G.dist = 0), (G.gaps = 0);
+    if (!resume) Object.assign(S, { running: true, paused: false, startTs: Date.now(), accMs: 0, segStart: Date.now(), course: { key: course().key, km: course().km, act: course().act }, mode: prefs.mode, gps: !!prefs.gps, away: false }), (hr.sum = 0), (hr.n = 0), (G.dist = 0), (G.gaps = 0);
     if (!resume) { S.goal = prefs.goal; S.posts = []; S.postStartKnown = true; }
     if (!resume && previewMap) {
       demoStop(); DEMO.phase = 0; cancelAnimationFrame(previewMap.anim); previewMap.anim = 0;
@@ -673,10 +705,10 @@
     show("live"); renderHr(); updatePause(); mapStart(resume);
     { const [t1, t2] = lockNoteText(); $("lockTitle").textContent = t1; $("lockText").textContent = t2; $("lockNote").hidden = false;
       $("lockNote").classList.toggle("ok", BG_GPS()); $("gapNote").hidden = true; lastSeen = Date.now(); }
-    if (S.gps) gpsStart(); else gpsOff("GPS 꺼짐 · 시간만 재요");
+    if (S.gps) gpsStart(); else gpsOff(T("gpsOffTimeOnly"));
     wakeOn(); clearInterval(tick); tick = setInterval(() => { checkGap(); render(); renderBanner(); }, 1000); render(); persistActive(); nativeStatus();
   }
-  function updatePause() { $("pauseBtn").textContent = S.paused ? "▶ 계속" : "⏸ 일시정지"; $("timer").classList.toggle("paused", S.paused); }
+  function updatePause() { $("pauseBtn").textContent = S.paused ? T("continueBtn") : T("pauseBtn"); $("timer").classList.toggle("paused", S.paused); }
   $("startBtn").addEventListener("click", () => (S.running ? backToLive() : start(false)));
   $("pauseBtn").addEventListener("click", () => {
     pendingFinish = null; $("saveError").hidden = true;
@@ -701,12 +733,12 @@
     const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
   function gpsOff(msg) { G.ok = false; G.kmh = null; $("gpsStatus").textContent = msg; }
   function gpsStart() {
-    if (!("geolocation" in navigator)) return gpsOff("GPS를 쓸 수 없어요 · 시간만 재요");
-    gpsStop(); G.startedAt = Date.now(); $("gpsStatus").textContent = "GPS 찾는 중…";
+    if (!("geolocation" in navigator)) return gpsOff(T("gpsUnavailable"));
+    gpsStop(); G.startedAt = Date.now(); $("gpsStatus").textContent = T("gpsSearching");
     G.id = navigator.geolocation.watchPosition(onPos, (e) => {
       noteGpsGap();
-      if (e.code === 1) { gpsStop(); M.snap = null; mapInfo(); gpsOff("위치 권한이 없어 시간만 재요"); }
-      else gpsOff("GPS 약함 · 시간은 계속");
+      if (e.code === 1) { gpsStop(); M.snap = null; mapInfo(); gpsOff(T("gpsDenied")); }
+      else gpsOff(T("gpsWeak"));
       render();
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   }
@@ -718,7 +750,7 @@
     const lastT = G.win.length ? G.win[G.win.length - 1].t : G.last ? G.last.t : 0;
     if (lastT && t <= lastT) return; // duplicate / out of order
     if (lastT && t - lastT > GAP) { G.win = []; G.last = null; G.rej = 0; noteGpsGap(); }
-    if (!(c.accuracy <= MAX_ACC)) { gpsOff(`GPS 약함(±${Math.round(c.accuracy)}m) · 시간은 계속`); render(); return; }
+    if (!(c.accuracy <= MAX_ACC)) { gpsOff(T("gpsWeakAcc", { acc: Math.round(c.accuracy) })); render(); return; }
     const pt = { lat: c.latitude, lng: c.longitude, t, spd: c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null };
     // reject single-fix jumps (>30 km/h vs previous fix); after 3 in a row accept the new place as a restart
     const prev = G.win[G.win.length - 1];
@@ -737,7 +769,7 @@
     G.lastFixAt = t; G.gapOpen = false;
     mapOnFix(pt.lat, pt.lng);
     if (p.oncorunReplay) return; // catching up after the screen was locked: update state only, draw once at the end
-    $("gpsStatus").textContent = `GPS ±${Math.round(c.accuracy)}m`;
+    $("gpsStatus").textContent = T("gpsAcc", { acc: Math.round(c.accuracy) });
     render();
   }
 
@@ -745,10 +777,10 @@
   const SV = { on: false, timer: null, last: "" };
   function renderSaverWake() {
     if ($("saver").hidden) return;
-    $("svWake").textContent = wake && !wake.released ? "화면이 켜진 채로 있어요 · 화면을 누르면 돌아가요"
-      : !("wakeLock" in navigator) ? "화면 켜짐 유지를 지원하지 않아요. 자동 잠금으로 화면이 꺼질 수 있어요 · 누르면 돌아가요"
-      : wakeIssue ? `${wakeIssue} 자동 잠금으로 화면이 꺼질 수 있어요 · 누르면 돌아가요`
-      : "화면 켜짐 유지를 확인하는 중이에요 · 누르면 돌아가요";
+    $("svWake").textContent = wake && !wake.released ? T("svWakeOn")
+      : !("wakeLock" in navigator) ? T("svWakeNoSupport")
+      : wakeIssue ? T("svWakeIssue", { issue: T(wakeIssue) })
+      : T("svWakeChecking");
   }
   async function saverOn() {
     SV.on = true; document.body.classList.add("saverOn"); $("saver").hidden = false; SV.last = "";
@@ -764,7 +796,7 @@
   function saverPaint() {
     if (!SV.on) return;
     const z = Object.values(I.ZONES).find((x) => x.label === $("zoneBig").textContent);
-    const prog = $("mapProg").textContent, km = /km/.test(prog) ? prog.split(" · ")[0] : `${S.course ? S.course.km : ""}km 코스`;
+    const prog = $("mapProg").textContent, km = /km/.test(prog) ? prog.split(" · ")[0] : T("svCourseFmt", { km: S.course ? S.course.km : "" });
     const v = [$("speedNum").textContent, z ? z.label : $("zoneBig").textContent, fmtTime(elapsed()), km, z ? z.key : "none"];
     const key = v.join("|"); if (key === SV.last) return; SV.last = key; // repaint only when something changed
     $("svSpeed").textContent = v[0]; $("svZone").textContent = v[1]; $("svZone").className = "svZone sv-" + v[4]; $("svTime").textContent = v[2]; $("svKm").textContent = v[3];
@@ -776,7 +808,7 @@
   // ---------- live render ----------
   function render() {
     if (!S.running) return;
-    if (G.lastFixAt && Date.now() - G.lastFixAt > GAP) { noteGpsGap(); gpsOff("GPS 신호가 끊겼어요 · 시간만 재요"); }
+    if (G.lastFixAt && Date.now() - G.lastFixAt > GAP) { noteGpsGap(); gpsOff(T("gpsLostTimeOnly")); }
     if (SV.on) { if (Math.floor(elapsed()) % 3 !== 0) return; } // 절전 화면: compute only every ~3 s (nothing visible behind it)
     const e = elapsed(); $("timer").textContent = fmtTime(e);
     renderPosts();
@@ -784,11 +816,11 @@
     if (G.ok && G.kmh != null && !S.paused) {
       const kmh = G.kmh < 0.8 ? 0 : G.kmh, met = I.metFor(S.course.act, kmh); z = kmh ? I.zoneFor(met) : null;
       $("speedNum").textContent = f1(kmh); $("paceNow").textContent = I.paceStr(kmh); $("metNow").textContent = kmh ? f1(met) : "–";
-      $("zoneBig").textContent = z ? z.label : "멈춤";
+      $("zoneBig").textContent = z ? z.label : T("zoneStopped");
     } else {
       $("speedNum").textContent = "–"; $("paceNow").textContent = "–"; $("metNow").textContent = "–";
-      $("zoneBig").textContent = S.paused ? "일시정지" : S.gps && G.id != null ? "GPS 찾는 중…" : "시간만 측정 중";
-      if (S.gps && G.id != null && !G.ok && Date.now() - G.startedAt > 30000) $("gpsStatus").textContent = "GPS 약함 · 시간만 재요";
+      $("zoneBig").textContent = S.paused ? T("zonePaused") : S.gps && G.id != null ? T("gpsSearching") : T("zoneTimeOnly");
+      if (S.gps && G.id != null && !G.ok && Date.now() - G.startedAt > 30000) $("gpsStatus").textContent = T("gpsWeakTimeOnly");
     }
     card.className = "speed zone-" + (z ? z.key : "none");
     mapInfo(z ? z.color : "#475569");
@@ -806,12 +838,12 @@
     for (const t of [tV, tL]) bar.append(el("span", { class: "tick", style: { left: (t / max) * 100 + "%" } }, fmtTime(t * 60)));
     const m = e / 60; bar.append(el("span", { class: "marker", style: { left: Math.min(100, (m / max) * 100) + "%" } }));
     const z = I.zoneFor(I.metFor(c.act, c.km / Math.max(e / 3600, 1e-6)));
-    $("bandNote").textContent = e < 60 ? `${c.label} 완주 시간 기준 강도표예요.` : `지금 ${c.km}km 결승선이라면 → ${z.label} (평균 시속 ${f1(c.km / (e / 3600))}km)`;
+    const cLbl = courseLabel(c.key || c.act);
+    $("bandNote").textContent = e < 60 ? T("bandEarly", { course: cLbl }) : T("bandNow", { km: c.km, zone: z.label, kmh: f1(c.km / (e / 3600)) });
   }
 
   // ---------- finish ----------
-  // 🏁 완주 (→ result screen) and '기록 저장하고 홈으로' (→ home) share the same rules. Returns false if the user chose to keep going.
-  let pendingFinish = null;
+  let pendingFinish = null, lastSum = null;
   function storeFinished(rec, r, toHome) {
     const hist = load(K.hist, []);
     const updated = [rec, ...hist.filter((h) => h.id !== rec.id)].slice(0, 200);
@@ -824,7 +856,8 @@
       return false;
     }
     stop();
-    if (toHome) goHome(`✅ 기록을 저장했어요 · ${rec.label} ${fmtTime(rec.seconds)}`);
+    const cLbl = rec.act ? courseLabel(rec.act) : String(rec.label);
+    if (toHome) goHome(T("savedToast", { course: cLbl, time: fmtTime(rec.seconds) }));
     else { showSummary(rec, r); renderHistory(); }
     return true;
   }
@@ -833,16 +866,16 @@
   });
   function finishSession(toHome, completed = true) {
     if (!S.running) return false;
-    const secs = elapsed(), c = S.course, avg = c.km / Math.max(secs / 3600, 1e-6);
+    const secs = elapsed(), c = S.course, avg = c.km / Math.max(secs / 3600, 1e-6), cLbl = courseLabel(c.key || c.act);
     if (completed && (secs < 60 || avg > (c.act === "walk" ? 12 : 25))) {
-      if (!confirm(`기록이 너무 짧아요 (${fmtTime(secs)}). ${c.km}km를 다 돌기엔 짧아서 주간 목표에는 넣지 않아요. 측정을 끝낼까요?`)) return false;
-      stop(); if (toHome) goHome("기록이 너무 짧아서 저장하지 않았어요."); else showTooShort(secs, c); return true;
+      if (!confirm(T("tooShortConfirm", { time: fmtTime(secs), km: c.km }))) return false;
+      stop(); if (toHome) goHome(T("tooShortToast")); else showTooShort(secs, c); return true;
     }
-    if (completed && !confirm(`${c.label} 공식 코스를 실제로 끝까지 완주하셨나요?\n완주 결과는 공식 거리와 운동시간으로 추정해요. 중도 종료라면 ‘취소’ 후 ‘중지’를 눌러 주세요.`)) return false;
+    if (completed && !confirm(T("finishConfirm", { course: cLbl }))) return false;
     const r = completed ? I.summarize({ activity: c.act, km: c.km, seconds: secs, weightKg: num(prefs.weight, 25, 200) })
       : { seconds: secs, kmh: null, met: null, zone: null, modEq: 0 };
     const hrAvg = hr.n ? Math.round(hr.sum / hr.n) : null;
-    const rec = { id: S.startTs, date: new Date().toISOString(), label: c.label, act: c.act, completed, km: completed ? c.km : null, seconds: Math.round(secs), kmh: r.kmh, met: r.met, zone: r.zone, modEq: r.modEq, hrAvg, gpsKm: G.dist > 0 ? G.dist / 1000 : null, gpsGaps: G.gaps > 0, bib: prefs.bib || "" };
+    const rec = { id: S.startTs, date: new Date().toISOString(), label: cLbl, act: c.act, completed, km: completed ? c.km : null, seconds: Math.round(secs), kmh: r.kmh, met: r.met, zone: r.zone, modEq: r.modEq, hrAvg, gpsKm: G.dist > 0 ? G.dist / 1000 : null, gpsGaps: G.gaps > 0, bib: prefs.bib || "" };
     Object.assign(rec, { goal: S.goal, courseKey: c.key, mapAlong: M.hasFix ? M.prev : null,
       posts: [...S.posts, makePost(completed ? "도착 · 대운동장" : "중지 지점", secs, completed)] });
     return storeFinished(rec, r, toHome);
@@ -850,53 +883,56 @@
   $("finishBtn").addEventListener("click", () => finishSession(false));
   function weekStart(d = new Date()) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
   const weekTotal = () => load(K.hist, []).filter((h) => new Date(h.date) >= weekStart()).reduce((a, h) => a + (Number(h.modEq) || 0), 0);
-  function showBib(b) { const ok = b && BIB_RE.test(String(b)); $("sumBib").hidden = !ok; $("sumBibNum").textContent = ok ? String(b) : ""; $("sumDate").textContent = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" }); }
+  function showBib(b) { const ok = b && BIB_RE.test(String(b)); $("sumBib").hidden = !ok; $("sumBibNum").textContent = ok ? String(b) : ""; $("sumDate").textContent = new Date().toLocaleDateString(L.isKo() ? "ko-KR" : "en-US", { year: "numeric", month: "long", day: "numeric", weekday: "short" }); }
   function showTooShort(secs, c) {
+    lastSum = { kind: "short", secs, c };
     window.OncoCertificate.hide();
     $("sumZone").style.color = "#fff";
     $("summaryPosts").hidden = true;
     $("resultRing").hidden = false;
-    $("sumTitle").textContent = "측정을 끝냈어요"; const sz = $("sumZone"); sz.textContent = "기록이 너무 짧아요"; sz.style.background = "#475569";
-    $("ringPct").textContent = "0%"; $("ringCap").textContent = "이번 운동 = 주 150분 중 0% (기록 안 함)"; $("ringFg").style.strokeDashoffset = "326.73";
-    $("sumModEq").textContent = `${fmtTime(secs)} 동안 ${c.km}km를 완주하기는 어려워요. 이번 측정은 기록하지 않았어요.`;
+    $("sumTitle").textContent = T("tooShortTitle"); const sz = $("sumZone"); sz.textContent = T("tooShortZone"); sz.style.background = "#475569";
+    $("ringPct").textContent = "0%"; $("ringCap").textContent = T("tooShortRingCap"); $("ringFg").style.strokeDashoffset = "326.73";
+    $("sumModEq").textContent = T("tooShortModEq", { time: fmtTime(secs), km: c.km });
     clear($("stats")); showBib(prefs.bib); $("sumLock").hidden = true; const wk = weekTotal(), rem = Math.max(0, 150 - wk);
-    $("sumRemain").textContent = rem > 0 ? `이번 주 ${wk}분 · 남은 ${rem}분` : `이번 주 150분 목표 달성! (${wk}분) 👏`;
-    $("sumNote").textContent = "코스를 끝까지 돈 뒤 ‘완주’를 눌러 주세요."; show("summary");
+    $("sumRemain").textContent = rem > 0 ? T("wkRemain", { wk, rem, days: Math.ceil(rem / 30) }) : T("wkDone", { wk });
+    $("sumNote").textContent = T("tooShortNote"); show("summary");
   }
   function showSummary(rec, r) {
+    lastSum = { kind: "full", rec, r };
     $("summaryCertificateSlot").append($("certificatePanel"));
     window.OncoCertificate.show(rec);
     renderPostSummary(rec);
     $("resultRing").hidden = rec.completed === false;
+    const cLbl = rec.act ? courseLabel(rec.act) : String(rec.label);
     if (rec.completed === false) {
       $("sumZone").style.color = "#fff";
-      $("sumTitle").textContent = "운동 기록을 저장했어요";
-      $("sumZone").textContent = "중도 종료 · 시간 기록"; $("sumZone").style.background = "#475569";
-      $("ringCap").textContent = ""; $("sumModEq").textContent = "완주하지 않은 기록은 공식 거리와 주간 중강도 시간에 합산하지 않아요.";
+      $("sumTitle").textContent = T("partialTitle");
+      $("sumZone").textContent = T("partialZone"); $("sumZone").style.background = "#475569";
+      $("ringCap").textContent = ""; $("sumModEq").textContent = T("partialModEq");
       clear($("stats")); showBib(rec.bib);
       const add = (k, v) => $("stats").append(el("div", null, el("dt", null, k), el("dd", null, v)));
-      add("선택 코스", rec.label); add("운동시간", fmtTime(rec.seconds));
-      add(rec.gpsGaps ? "GPS 거리 (신호 단절 구간 제외)" : "GPS 측정 거리", rec.gpsKm == null ? "측정 없음" : `${f1(rec.gpsKm)}km`);
-      $("sumRemain").textContent = `이번 주 중강도 환산 ${weekTotal()}분`;
-      $("sumNote").textContent = "중도 종료 기록은 전체 운동 강도를 판정하지 않아요."; $("sumLock").hidden = true;
+      add(T("partialCourseLbl"), cLbl); add(T("partialTimeLbl"), fmtTime(rec.seconds));
+      add(rec.gpsGaps ? T("stGpsDistGap") : T("stGpsDist"), rec.gpsKm == null ? T("partialGpsNone") : `${f1(rec.gpsKm)}km`);
+      $("sumRemain").textContent = T("partialWkRemain", { wk: weekTotal() });
+      $("sumNote").textContent = T("partialNote"); $("sumLock").hidden = true;
       show("summary"); return;
     }
-    $("sumTitle").textContent = "수고하셨어요! 🎉"; const z = I.ZONES[r.zone], sz = $("sumZone"); sz.textContent = `${z.label} 운동이었어요`; sz.style.background = z.color; sz.style.color = r.zone === "light" ? "#172554" : "#fff";
-    const pct = Math.min(100, r.pct); $("ringPct").textContent = `${Math.round(r.pct)}%`; $("ringCap").textContent = `이번 운동 = 주 150분 중 ${Math.round(r.pct)}%`;
+    $("sumTitle").textContent = T("sumTitle"); const z = I.ZONES[r.zone], sz = $("sumZone"); sz.textContent = T("sumZoneFmt", { zone: z.label }); sz.style.background = z.color; sz.style.color = r.zone === "light" ? "#172554" : "#fff";
+    const pct = Math.min(100, r.pct); $("ringPct").textContent = `${Math.round(r.pct)}%`; $("ringCap").textContent = T("sumRingCap", { pct: Math.round(r.pct) });
     requestAnimationFrame(() => { $("ringFg").style.strokeDashoffset = String(326.73 * (1 - pct / 100)); });
-    $("sumModEq").textContent = r.zone === "light" ? "가벼운 강도는 중강도 시간으로 세지 않아요. 조금 더 빠르게 걸어 보세요!"
-      : `중강도 환산 ${r.modEq}분${r.zone === "vigorous" ? ` (고강도 ${Math.round(r.seconds / 60)}분 × 2)` : ""}`;
+    $("sumModEq").textContent = r.zone === "light" ? T("sumModLight")
+      : r.zone === "vigorous" ? T("sumModEqVig", { modEq: r.modEq, min: Math.round(r.seconds / 60) }) : T("sumModEq", { modEq: r.modEq });
     const st = $("stats"); clear(st);
     const add = (k, v) => st.append(el("div", null, el("dt", null, k), el("dd", null, v)));
-    showBib(rec.bib); add("코스", String(rec.label)); add("시간", fmtTime(r.seconds)); add("거리", `${rec.km}km`); add("평균 속도", `${f1(r.kmh)} km/h`); add("평균 페이스", `${r.pace} /km`);
-    add("운동 강도", `약 ${f1(r.met)} MET`); add("중강도 환산", `${r.modEq}분`);
-    if (r.kcal != null) add("소모 칼로리(추정치)", `약 ${Math.round(r.kcal)} kcal`);
-    if (rec.hrAvg) { const hz = hrZone(rec.hrAvg); add("평균 심박", `${rec.hrAvg} bpm${hz ? ` · ${hz.zone.label}` : ""}`); }
-    if (rec.gpsKm) add(rec.gpsGaps ? "GPS로 잰 거리(잠금 중 제외)" : "GPS 측정 거리", `${f1(rec.gpsKm)}km`);
+    showBib(rec.bib); add(T("stCourse"), cLbl); add(T("stTime"), fmtTime(r.seconds)); add(T("stDist"), `${rec.km}km`); add(T("stAvgSpd"), `${f1(r.kmh)} km/h`); add(T("stAvgPace"), `${r.pace} /km`);
+    add(T("stIntensity"), T("stIntensityVal", { met: f1(r.met) })); add(T("stModEq"), T("minUnit", { m: r.modEq }));
+    if (r.kcal != null) add(T("stKcal"), T("stKcalVal", { kcal: Math.round(r.kcal) }));
+    if (rec.hrAvg) { const hz = hrZone(rec.hrAvg); add(T("stAvgHr"), `${rec.hrAvg} bpm${hz ? ` · ${hz.zone.label}` : ""}`); }
+    if (rec.gpsKm) add(rec.gpsGaps ? T("stGpsDistGap") : T("stGpsDist"), `${f1(rec.gpsKm)}km`);
     $("sumLock").hidden = !rec.gpsGaps;
     const wk = weekTotal(), rem = Math.max(0, 150 - wk);
-    $("sumRemain").textContent = rem > 0 ? `이번 주 ${wk}분 · 남은 ${rem}분 = 하루 30분씩 ${Math.ceil(rem / 30)}일 더!` : `이번 주 150분 목표 달성! (${wk}분) 👏`;
-    $("sumNote").textContent = "완주 확인 기준 · 공식 거리와 운동시간으로 추정했어요. 몸의 느낌도 함께 보세요.";
+    $("sumRemain").textContent = rem > 0 ? T("wkRemain", { wk, rem, days: Math.ceil(rem / 30) }) : T("wkDone", { wk });
+    $("sumNote").textContent = T("sumNote");
     show("summary");
   }
   $("againBtn").addEventListener("click", () => goHome());
@@ -926,7 +962,7 @@
     if (!wantWake()) wakeOff();
     G.win = []; G.last = null; G.ok = false; G.kmh = null; G.lastFixAt = 0;
     updatePause(); persistActive(); render(); nativeStatus();
-    $("backText").textContent = `지금까지 ${fmtTime(elapsed())}${G.dist > 50 ? ` · ${f1(G.dist / 1000)}km` : ""}`;
+    $("backText").textContent = `${T("backSheetText", { time: fmtTime(elapsed()) })}${G.dist > 50 ? ` · ${f1(G.dist / 1000)}km` : ""}`;
     $("backSheet").hidden = false; document.body.style.overflow = "hidden"; $("backContinue").focus();
   }
   function closeSheet(resume = true) {
@@ -956,7 +992,7 @@
   $("backContinue").addEventListener("click", closeSheet);
   $("backDim").addEventListener("click", closeSheet);
   $("backSave").addEventListener("click", () => { closeSheet(false); finishSession(false, false); });
-  $("backDiscard").addEventListener("click", () => { stop(); goHome("측정을 끝냈어요. 이번 기록은 저장하지 않았어요."); });
+  $("backDiscard").addEventListener("click", () => { stop(); goHome(T("discardToast")); });
   $("backPanel").addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); closeSheet(); return; }
     if (e.key !== "Tab") return; const b = [$("backContinue"), $("backSave"), $("backDiscard")], i = b.indexOf(document.activeElement);
@@ -972,32 +1008,63 @@
   function renderHistory() {
     const hist = load(K.hist, []), list = $("histList"); clear(list);
     const wk = weekTotal(); $("weekMin").textContent = String(wk); $("weekBar").style.width = Math.min(100, (wk / 150) * 100) + "%";
-    if (!hist.length) list.append(el("li", null, "아직 기록이 없어요."));
+    if (!hist.length) list.append(el("li", null, T("noRecords")));
     for (const h of hist.slice(0, 20)) {
-      const z = h.completed === false ? { label: "중도 종료", color: "#475569" } : I.ZONES[h.zone] || I.ZONES.light, d = new Date(h.date);
-      const bib = h.bib && BIB_RE.test(String(h.bib)) ? ` · 배번 ${h.bib}` : "";
-      list.append(el("li", null, el("span", null, `${d.getMonth() + 1}/${d.getDate()} ${String(h.label)} · ${fmtTime(Number(h.seconds) || 0)}${bib}`),
-        el("span", null, el("span", { class: "zt", style: { background: z.color, color: h.zone === "light" && h.completed !== false ? "#172554" : "#fff" } }, z.label), h.completed === false ? " 시간 기록" : ` ${Number(h.modEq) || 0}분`)));
+      const z = h.completed === false ? { label: T("partialLabel"), color: "#475569" } : I.ZONES[h.zone] || I.ZONES.light, d = new Date(h.date);
+      const bib = h.bib && BIB_RE.test(String(h.bib)) ? ` · ${T("bibPrefix", { bib: h.bib })}` : "";
+      const cLbl = h.act ? courseLabel(h.act) : String(h.label);
+      list.append(el("li", null, el("span", null, `${d.getMonth() + 1}/${d.getDate()} ${cLbl} · ${fmtTime(Number(h.seconds) || 0)}${bib}`),
+        el("span", null, el("span", { class: "zt", style: { background: z.color, color: h.zone === "light" && h.completed !== false ? "#172554" : "#fff" } }, z.label), h.completed === false ? T("partialTimeOnly") : ` ${T("minUnit", { m: Number(h.modEq) || 0 })}`)));
       if (h.posts?.length) {
         const details = el("details", { class: "postHistory" }), postList = el("ol", { class: "postList" }), map = el("div", { class: "map postMap" });
         fillPostList(postList, h.posts);
-        details.append(el("summary", null, `Post별 기록 · 목표 ${I.ZONES[h.goal]?.label || "중강도"}`), map, postList);
+        details.append(el("summary", null, T("postHistSummary", { goal: I.ZONES[h.goal]?.label || T("zoneModerate") })), map, postList);
         details.addEventListener("toggle", () => { if (details.open && !map.firstChild) {
-          const view = new OncoMap.CourseMap(map, geo(h.courseKey || h.act), { act: h.act, theme: prefs.avatar });
+          const view = new OncoMap.CourseMap(map, geo(h.courseKey || h.act), { act: h.act, theme: prefs.avatar, ariaLabel: T("officialCourseMapAria", { course: cLbl }) });
           view.setSegments(h.posts); view.setProgress(h.mapAlong, "#00215D");
         } });
         list.lastElementChild.append(details);
       }
       if (h.completed !== false && h.km > 0 && h.seconds > 0) {
-        const certificateButton = el("button", { type: "button", class: "btn secondary historyCertificate" }, "완주 증명서");
+        const certificateButton = el("button", { type: "button", class: "btn secondary historyCertificate" }, T("histCertBtn"));
         certificateButton.addEventListener("click", () => showSummary(h, I.summarize({ activity: h.act, km: h.km, seconds: h.seconds })));
         list.lastElementChild.append(certificateButton);
       }
     }
     $("clearHist").hidden = !hist.length;
   }
-  function clearAll() { if (S.running) { toast("측정 중에는 지울 수 없어요. 측정을 끝낸 뒤 지워 주세요."); return; } if (!confirm("이 휴대폰에 저장된 기록과 설정을 모두 지울까요?")) return; [K.hist, K.prefs, K.active].forEach((k) => localStorage.removeItem(k)); location.reload(); }
+  function clearAll() { if (S.running) { toast(T("clearRunningToast")); return; } if (!confirm(T("clearConfirm"))) return; [K.hist, K.prefs, K.active].forEach((k) => localStorage.removeItem(k)); location.reload(); }
   $("clearHist").addEventListener("click", clearAll); $("clearAll").addEventListener("click", clearAll);
+
+  // ---------- language toggle (EN default / KO) ----------
+  function applyLang() {
+    L.setLang(prefs.lang);
+    $("appVersion").setAttribute("aria-label", T("appVersionAria", { ver: window.ONCORUN_CONFIG.version }));
+    renderSetup();
+    renderPreview(true);
+    renderColorKey(true);
+    renderInstagram();
+    renderPastEvents();
+    renderHistory();
+    renderBanner();
+    updatePlatformText();
+    if (!$("photos").hidden) renderPhotos();
+    window.OncoCertificate.refresh();
+    if (S.running) {
+      renderLiveCourse();
+      const [t1, t2] = lockNoteText(); $("lockTitle").textContent = t1; $("lockText").textContent = t2;
+      updatePause();
+      render();
+      renderHr();
+      if (M.view) { M.view.svg.setAttribute("aria-label", T("officialCourseMapAria", { course: courseLabel(S.course.key || S.course.act) })); mapInfo(); }
+      if (SV.on) { SV.last = ""; renderSaverWake(); saverPaint(); }
+    }
+    if (!$("summary").hidden && lastSum) {
+      if (lastSum.kind === "full") showSummary(lastSum.rec, lastSum.r);
+      else showTooShort(lastSum.secs, lastSum.c);
+    }
+  }
+  if ($("langBtn")) $("langBtn").addEventListener("click", () => { prefs.lang = prefs.lang === "ko" ? "en" : "ko"; savePrefs(); applyLang(); });
 
   // ---------- install hint & SW ----------
   // ---------- platform: PWA only — iPhone (Safari) and Android (Chrome) both add it to the home screen; no Play Store app ----------
@@ -1010,18 +1077,24 @@
   };
   PLAT.iosOtherBrowser = PLAT.ios && /CriOS|FxiOS|EdgiOS|OPiOS|Whale|YaBrowser/i.test(UA);
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  function updatePlatformText() {
+    if (!PLAT.inApp) return;
+    $("inAppTitle").textContent = PLAT.android ? T("inAppTitleAnd") : T("inAppTitleIos");
+    $("inAppText").textContent = PLAT.android ? T("inAppTextAnd") : T("inAppTextIos");
+    if (PLAT.kakao) $("openExternal").textContent = PLAT.android ? T("openChrome") : T("openSafari");
+  }
   function setupPlatform() {
     if (standalone() || (window.OncorunNative && window.OncorunNative.isNative)) return; // Android app (Capacitor WebView): no browser banners
     if (PLAT.inApp) {
       $("inAppBar").hidden = false;
-      if (PLAT.android) { $("inAppTitle").textContent = "크롬에서 열어 주세요"; $("inAppText").textContent = "앱 안의 브라우저에서는 GPS가 잘 안 될 수 있어요. ⋮ 메뉴 → ‘다른 브라우저로 열기’를 눌러 주세요."; }
-      if (PLAT.kakao) { const b = $("openExternal"); b.hidden = false; b.textContent = PLAT.android ? "크롬으로 열기" : "Safari로 열기";
+      updatePlatformText();
+      if (PLAT.kakao) { const b = $("openExternal"); b.hidden = false;
         b.addEventListener("click", () => { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); }); }
     }
     if (PLAT.ios && !PLAT.inApp && sessionStorage.getItem("oncorun.iosGuideClosed") !== "1") { $("iosGuide").hidden = false; $("iosNotSafari").hidden = !PLAT.iosOtherBrowser; }
     if (PLAT.android && !PLAT.inApp && sessionStorage.getItem("oncorun.androidGuideClosed") !== "1") $("androidGuide").hidden = false; // Chrome '홈 화면에 추가' guide
   }
-  $("copyLink").addEventListener("click", async () => { try { await navigator.clipboard.writeText(location.href); $("copyLink").textContent = "복사됐어요 ✓"; } catch { prompt("주소를 길게 눌러 복사하세요", location.href); } });
+  $("copyLink").addEventListener("click", async () => { try { await navigator.clipboard.writeText(location.href); $("copyLink").textContent = T("copied"); } catch { prompt(T("copyPrompt"), location.href); } });
   $("iosGuideClose").addEventListener("click", () => { sessionStorage.setItem("oncorun.iosGuideClosed", "1"); $("iosGuide").hidden = true; });
   $("androidGuideClose").addEventListener("click", () => { sessionStorage.setItem("oncorun.androidGuideClosed", "1"); $("androidGuide").hidden = true; });
   // Chrome install prompt: Android → button inside the '홈 화면에 추가' guide (+ the ⋮ menu steps), desktop → top bar. iOS → manual guide.

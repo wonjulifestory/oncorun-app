@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>온코런</title>
-<meta name="description" content="제2회 온코런 참가자용: 걷기·달리기 속도로 가벼운·중강도·고강도 운동을 익혀 보세요.">
+<title>OncoRun</title>
+<meta name="description" content="OncoRun participant app: experience light, moderate, and vigorous exercise intensity through walking and running speed.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#00215D">
@@ -12,7 +12,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="온코런">
+<meta name="apple-mobile-web-app-title" content="OncoRun">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
@@ -22,385 +22,386 @@
 <div class="appTop" id="appTop">
 <header class="top">
   <img src="icons/icon-192.png" alt="" width="36" height="36">
-  <div class="brand"><h1><span id="brandTitle">온코런</span> <span id="appVersion" class="appVersion" hidden></span></h1><p id="brandSub">함께 걷고 달리는 암 예방 캠페인 · 연세대 신촌캠퍼스</p></div>
-  <button id="helpBtn" class="iconBtn" type="button" aria-label="도움말 열기" aria-haspopup="dialog">?</button>
+  <div class="brand"><h1><span id="brandTitle" data-i18n="brandTitle">OncoRun</span> <span id="appVersion" class="appVersion" hidden></span></h1><p id="brandSub">Walk &amp; Run Cancer Prevention Campaign · Yonsei Univ. Sinchon Campus</p></div>
+  <button id="langBtn" class="langBtn" type="button" data-i18n="langBtn" data-i18n-aria="langBtnAria" aria-label="Switch language to Korean">한국어</button>
+  <button id="helpBtn" class="iconBtn" type="button" data-i18n-aria="helpAria" aria-label="Open help" aria-haspopup="dialog">?</button>
 </header>
-<!-- 측정 중 banner: shown on every non-measuring screen while a session runs; tap → back to the measuring screen -->
-<button id="runBanner" class="runBanner" type="button" hidden aria-label="측정 중이에요. 누르면 측정 화면으로 돌아가요">
+<!-- Measuring banner: shown on every non-measuring screen while a session runs; tap → back to the measuring screen -->
+<button id="runBanner" class="runBanner" type="button" hidden data-i18n-aria="rbAria" aria-label="Measuring in progress. Tap to return to the measuring screen">
   <span class="rbDot" aria-hidden="true"></span>
-  <span class="rbMain"><b>측정 중</b><span id="rbCourse"></span></span>
+  <span class="rbMain"><b data-i18n="rbTitle">Measuring</b><span id="rbCourse"></span></span>
   <span class="rbStat"><b id="rbTime">00:00</b><span id="rbDist"></span></span>
-  <span class="rbGo" aria-hidden="true">돌아가기 ›</span>
+  <span class="rbGo" aria-hidden="true" data-i18n="rbGo">Back ›</span>
 </button>
 </div>
 
 <div id="installBar" class="installBar" hidden>
-  <span>📲 홈 화면에 설치하기</span>
-  <button id="installBtnTop" class="btn primary">앱 설치</button>
-  <button id="installClose" class="btn link" aria-label="닫기">✕</button>
+  <span data-i18n="installBarTxt">📲 Install on Home Screen</span>
+  <button id="installBtnTop" class="btn primary" data-i18n="installBtn">Install App</button>
+  <button id="installClose" class="btn link" data-i18n-aria="closeAria" aria-label="Close">✕</button>
 </div>
 <div id="inAppBar" class="platBar warn" hidden>
-  <p class="strong" id="inAppTitle">Safari에서 열어 주세요</p>
-  <p class="small" id="inAppText">앱 속 브라우저는 GPS가 잘 안 돼요. ⋯ 메뉴 → ‘Safari로 열기’</p>
-  <div class="row2"><button id="openExternal" class="btn primary" hidden>Safari로 열기</button><button id="copyLink" class="btn secondary">주소 복사</button></div>
+  <p class="strong" id="inAppTitle" data-i18n="inAppTitleIos">Open in Safari</p>
+  <p class="small" id="inAppText" data-i18n="inAppTextIos">In-app browsers may block GPS. Tap ⋯ → 'Open in Safari'</p>
+  <div class="row2"><button id="openExternal" class="btn primary" hidden data-i18n="openSafari">Open in Safari</button><button id="copyLink" class="btn secondary" data-i18n="copyLink">Copy Link</button></div>
 </div>
 <main>
-<!-- ============ 홈 (준비) ============ -->
+<!-- ============ Home (Setup) ============ -->
 <section id="setup" class="screen">
   <section id="androidGuide" class="card guide" hidden aria-labelledby="andH">
-    <div class="guideHead"><h2 id="andH">📲 홈 화면에 추가</h2><button id="androidGuideClose" class="iconBtn ghost" type="button" aria-label="나중에 할게요">✕</button></div>
+    <div class="guideHead"><h2 id="andH" data-i18n="guideTitle">📲 Add to Home Screen</h2><button id="androidGuideClose" class="iconBtn ghost" type="button" data-i18n-aria="laterAria" aria-label="Maybe later">✕</button></div>
     <ol class="guideSteps">
-      <li><span class="stepIcon" aria-hidden="true">⋮</span><span>크롬 ⋮ 메뉴</span></li>
-      <li><span class="stepIcon" aria-hidden="true">＋</span><span>홈 화면에 추가</span></li>
-      <li><img src="icons/icon-192.png" alt="" width="40" height="40"><span>설치</span></li>
+      <li><span class="stepIcon" aria-hidden="true">⋮</span><span data-i18n="andStep1">Chrome ⋮ Menu</span></li>
+      <li><span class="stepIcon" aria-hidden="true">＋</span><span data-i18n="andStep2">Add to Home screen</span></li>
+      <li><img src="icons/icon-192.png" alt="" width="40" height="40"><span data-i18n="andStep3">Install</span></li>
     </ol>
-    <button id="andInstallBtn" class="btn primary wide" type="button" hidden>홈 화면에 앱 설치</button>
+    <button id="andInstallBtn" class="btn primary wide" type="button" hidden data-i18n="andInstallBtn">Install on Home Screen</button>
   </section>
   <section id="iosGuide" class="card guide" hidden aria-labelledby="iosH">
-    <div class="guideHead"><h2 id="iosH">📲 홈 화면에 추가</h2><button id="iosGuideClose" class="iconBtn ghost" type="button" aria-label="나중에 할게요">✕</button></div>
-    <p class="small" id="iosNotSafari" hidden>Safari에서 추가해 주세요.</p>
+    <div class="guideHead"><h2 id="iosH" data-i18n="guideTitle">📲 Add to Home Screen</h2><button id="iosGuideClose" class="iconBtn ghost" type="button" data-i18n-aria="laterAria" aria-label="Maybe later">✕</button></div>
+    <p class="small" id="iosNotSafari" hidden data-i18n="iosNotSafari">Please open in Safari to add.</p>
     <ol class="guideSteps">
-      <li><img src="icons/ios-share.svg" alt="" width="40" height="40"><span>공유 버튼</span></li>
-      <li><img src="icons/ios-add.svg" alt="" width="40" height="40"><span>홈 화면에 추가</span></li>
-      <li><img src="icons/icon-192.png" alt="" width="40" height="40"><span>추가</span></li>
+      <li><img src="icons/ios-share.svg" alt="" width="40" height="40"><span data-i18n="iosStep1">Share Button</span></li>
+      <li><img src="icons/ios-add.svg" alt="" width="40" height="40"><span data-i18n="iosStep2">Add to Home Screen</span></li>
+      <li><img src="icons/icon-192.png" alt="" width="40" height="40"><span data-i18n="iosStep3">Add</span></li>
     </ol>
   </section>
 
-  <section class="ddayHero" id="ddayHero" aria-label="목표 대회일 및 D-Day 설정">
+  <section class="ddayHero" id="ddayHero" data-i18n-aria="ddayHeroAria" aria-label="Target event date and D-Day settings">
     <div class="ddayTop">
       <div class="ddayInfo">
-        <span class="ddayTag" id="ddayStatus"><i class="ddayDot" aria-hidden="true"></i>나의 목표 대회일</span>
-        <strong class="ddayDateText" id="ddayDateText">11. 07 (토) · 연세대 신촌캠퍼스</strong>
-        <label class="ddayPickerLabel" for="targetDateInput">📅 날짜 직접 입력 · 매년 변경 가능 ›<input id="targetDateInput" class="ddayInput" type="date" aria-label="목표 대회 날짜 선택"></label>
+        <span class="ddayTag" id="ddayStatus"><i class="ddayDot" aria-hidden="true"></i><span data-i18n="ddayTagDefault">My Target Event Date</span></span>
+        <strong class="ddayDateText" id="ddayDateText">11. 07 (Sat) · Yonsei Univ. Sinchon Campus</strong>
+        <label class="ddayPickerLabel" for="targetDateInput"><span data-i18n="ddayPickerLbl">📅 Pick date · Editable every year ›</span><input id="targetDateInput" class="ddayInput" type="date" data-i18n-aria="ddayInputAria" aria-label="Select target event date"></label>
       </div>
-      <label class="ddayBadge" id="ddayBadge" for="targetDateInput" title="누르면 목표 날짜를 변경해요">D-Day</label>
+      <label class="ddayBadge" id="ddayBadge" for="targetDateInput" data-i18n-title="ddayBadgeTitle" title="Tap to change target date">D-Day</label>
     </div>
-    <div class="ddaySeasons" id="ddaySeasons" aria-label="연도별 참가 및 완주 현황"></div>
+    <div class="ddaySeasons" id="ddaySeasons" data-i18n-aria="ddaySeasonsAria" aria-label="Annual participation and finishes"></div>
   </section>
 
-  <div class="tiles" role="radiogroup" aria-label="코스">
+  <div class="tiles" role="radiogroup" data-i18n-aria="coursesAria" aria-label="Courses">
     <button class="tile" data-course="walk" role="radio" aria-checked="true">
       <svg class="tIcon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="26" cy="7" r="4.5"/><path d="M24 14l-6 4-3 9M24 14l4 11 7 4M24 14l-3 14-6 15M21 28l7 6 2 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="tTxt"><span class="tName">걷기</span><span class="tKm">3.2km</span><span class="tSub">교내 순환</span></span></button>
+      <span class="tTxt"><span class="tName" data-i18n="walkName">Walk</span><span class="tKm">3.2km</span><span class="tSub" data-i18n="walkSub">Campus Loop</span></span></button>
     <button class="tile" data-course="run" role="radio" aria-checked="false">
       <svg class="tIcon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="31" cy="7" r="4.5"/><path d="M29 15l-9 3-5 7M29 15l-5 12 9 6 1 10M24 27l-6 8-9 1M29 15l5 8 8 1" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="tTxt"><span class="tName">뛰기</span><span class="tKm">5km</span><span class="tSub">안산자락길</span></span></button>
+      <span class="tTxt"><span class="tName" data-i18n="runName">Run</span><span class="tKm">5km</span><span class="tSub" data-i18n="runSub">Ansan Jarak-gil</span></span></button>
   </div>
 
   <div class="card mapCard" id="mapCard">
-    <div class="cardHead"><h3 class="mapTitle" id="courseTitle">걷기 3.2km 공식 코스</h3><span class="headR"><span id="mapChip" class="chip">미리보기</span><button id="previewExpand" class="iconBtn ghost" type="button" aria-label="공식 코스 지도 크게 보기" aria-expanded="false">⤢ 크게</button></span></div>
-    <div class="mapReadout" aria-label="지도 거리와 시작부터의 시간">
-      <div><span>거리</span><b id="previewDistance">0.0km</b></div>
-      <div><span id="previewTimeLabel">시작부터 (예상)</span><b id="previewTime">00:00</b></div>
+    <div class="cardHead"><h3 class="mapTitle" id="courseTitle">Walk 3.2km Official Course</h3><span class="headR"><span id="mapChip" class="chip" data-i18n="mapPreviewChip">Preview</span><button id="previewExpand" class="iconBtn ghost" type="button" data-i18n="enlargeHint" data-i18n-aria="previewExpandAria" aria-label="Enlarge official course map" aria-expanded="false">⤢ Zoom</button></span></div>
+    <div class="mapReadout" data-i18n-aria="mapReadoutAria" aria-label="Course distance and elapsed time">
+      <div><span data-i18n="distLabel">Distance</span><b id="previewDistance">0.0km</b></div>
+      <div><span id="previewTimeLabel" data-i18n="timeFromStartPreview">Elapsed (Est.)</span><b id="previewTime">00:00</b></div>
     </div>
     <div class="courseLayout">
-      <div id="mapPreview" class="map preview" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
-      <aside class="courseDescription" aria-label="코스 설명"><div class="courseStepHead"><b>코스 안내</b><span>거리 · 도착</span></div><ol class="courseSteps" id="courseSteps"></ol></aside>
+      <div id="mapPreview" class="map preview" role="button" tabindex="0" data-i18n-aria="mapPreviewAria" aria-label="Official course map (tap to enlarge)"></div>
+      <aside class="courseDescription" data-i18n-aria="courseDescAria" aria-label="Course guide"><div class="courseStepHead"><b data-i18n="courseStepHead">Course Guide</b><span data-i18n="courseStepSub">Dist · ETA</span></div><ol class="courseSteps" id="courseSteps"></ol></aside>
     </div>
     <p id="courseStepNote" class="courseStepNote"></p>
     <p id="previewPace" class="small previewPace"></p>
-    <button id="previewClose" class="btn primary mapClose" hidden>닫기</button>
+    <button id="previewClose" class="btn primary mapClose" hidden data-i18n="close">Close</button>
   </div>
-  <button id="exSummary" class="card sumRow" type="button" aria-label="운동 설정 열기">
-    <span id="exSumText" class="sumText">목표 30~43분 · 📱 휴대폰만</span><span class="more" aria-hidden="true">›</span>
+  <button id="exSummary" class="card sumRow" type="button" aria-label="Open Exercise Settings">
+    <span id="exSumText" class="sumText">🎯 Moderate · 📱 Phone Only</span><span class="more" aria-hidden="true">›</span>
   </button>
   <div class="homeActions">
-    <button id="exerciseBtn" class="btn secondary huge" type="button">운동 설정</button>
-    <button id="startBtn" class="btn primary huge">시작</button>
+    <button id="exerciseBtn" class="btn secondary huge" type="button" data-i18n="exerciseBtn">Workout Setup</button>
+    <button id="startBtn" class="btn primary huge" data-i18n="startBtn">Start</button>
   </div>
-  <p id="startNote" class="small center strong" hidden>측정 중이에요 · 끝내기는 측정 화면에서</p>
+  <p id="startNote" class="small center strong" hidden data-i18n="startNote">Measuring in progress · End session from the measuring screen</p>
 
   <section class="card igCard" id="igSection" aria-labelledby="igH">
     <div class="igHead">
-      <a class="igProfile" id="igProfileLink" href="https://www.instagram.com/oncorun1885/" target="_blank" rel="noopener noreferrer" aria-label="온코런 공식 인스타그램 @oncorun1885 열기">
+      <a class="igProfile" id="igProfileLink" href="https://www.instagram.com/oncorun1885/" target="_blank" rel="noopener noreferrer" data-i18n-aria="igProfileAria" aria-label="Open official OncoRun Instagram @oncorun1885">
         <span class="igRing" aria-hidden="true"><span>OR</span></span>
         <span class="igMeta">
-          <strong id="igH">온코런 공식 인스타그램 <em id="igHandle">@oncorun1885</em></strong>
-          <span>클릭하면 공식 릴스·현장 사진으로 이동해요</span>
+          <strong id="igH"><span data-i18n="igHeadTitle">Official OncoRun Instagram </span><em id="igHandle">@oncorun1885</em></strong>
+          <span data-i18n="igHeadSub">Tap to view official reels &amp; event photos</span>
         </span>
       </a>
-
     </div>
-    <ul class="igReels" id="igReelsList" aria-label="온코런 인스타그램 릴스 및 사진 바로가기"></ul>
+    <ul class="igReels" id="igReelsList" data-i18n-aria="igReelsAria" aria-label="OncoRun Instagram reels and photo shortcuts"></ul>
     <div class="igFoot">
-      <span class="igTags" id="igTagsText">#온코런 #온코런1885 #연세암병원</span>
+      <span class="igTags" id="igTagsText">#OncoRun #OncoRun1885 #YonseiCancerCenter</span>
       <div class="igFootBtns">
-        <button id="copyTagsBtn" class="igTagBtn" type="button">태그 복사 + 인스타</button>
-        <a id="webHomeLink" class="igWebBtn" href="https://oncorun1885.com/" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a>
+        <button id="copyTagsBtn" class="igTagBtn" type="button" data-i18n="copyTagsBtn">Copy Tags + IG</button>
+        <a id="webHomeLink" class="igWebBtn" href="https://oncorun1885.com/" target="_blank" rel="noopener noreferrer" data-i18n="webHomeLink">Official Website ↗</a>
       </div>
       <div class="igDonateRow">
-        <button id="homeDonateQrBtn" class="igDonateBtn" type="button" aria-label="연세암병원 암예방센터 발전기금 후원 QR 및 안내 보기">💛 암예방센터 발전기금 후원 (QR · 온라인 약정) ›</button>
+        <button id="homeDonateQrBtn" class="igDonateBtn" type="button" data-i18n="homeDonateBtn" data-i18n-aria="homeDonateAria" aria-label="View Yonsei Cancer Prevention Center donation QR and guide">💛 Support Cancer Prevention Center (QR · Online) ›</button>
       </div>
     </div>
   </section>
 </section>
 
-<!-- ============ 운동 설정 ============ -->
+<!-- ============ Workout Setup ============ -->
 <section id="exercise" class="screen" hidden aria-labelledby="exH">
-  <div class="exerciseTop"><button id="exerciseBack" class="btn backBtn" type="button">← 이전</button><h2 class="pageTitle" id="exH">운동 설정</h2></div>
+  <div class="exerciseTop"><button id="exerciseBack" class="btn backBtn" type="button" data-i18n="backPrev">← Back</button><h2 class="pageTitle" id="exH" data-i18n="exTitle">Workout Setup</h2></div>
 
-  <h2 class="secTitle">목표 운동 강도</h2>
-  <div class="seg intensityChoice" role="radiogroup" aria-label="목표 운동 강도">
-    <button class="segBtn light" type="button" data-goal="light" role="radio" aria-checked="false">경강도</button>
-    <button class="segBtn moderate" type="button" data-goal="moderate" role="radio" aria-checked="true">중강도</button>
-    <button class="segBtn vigorous" type="button" data-goal="vigorous" role="radio" aria-checked="false">고강도</button>
+  <h2 class="secTitle" data-i18n="goalSec">Target Intensity</h2>
+  <div class="seg intensityChoice" role="radiogroup" data-i18n-aria="goalAria" aria-label="Target exercise intensity">
+    <button class="segBtn light" type="button" data-goal="light" role="radio" aria-checked="false" data-i18n="zoneLight">Light</button>
+    <button class="segBtn moderate" type="button" data-goal="moderate" role="radio" aria-checked="true" data-i18n="zoneModerate">Moderate</button>
+    <button class="segBtn vigorous" type="button" data-goal="vigorous" role="radio" aria-checked="false" data-i18n="zoneVigorous">Vigorous</button>
   </div>
   <div id="targetCard" class="card target" aria-live="polite"></div>
 
-  <h2 class="secTitle">워치</h2>
-  <div class="seg" role="radiogroup" aria-label="워치 여부">
-    <button class="segBtn" data-mode="nowatch" role="radio" aria-checked="true">📱 휴대폰만</button>
-    <button class="segBtn" data-mode="watch" role="radio" aria-checked="false">⌚ 워치 있음</button>
+  <h2 class="secTitle" data-i18n="watchSec">Watch</h2>
+  <div class="seg" role="radiogroup" data-i18n-aria="watchAria" aria-label="Watch option">
+    <button class="segBtn" data-mode="nowatch" role="radio" aria-checked="true" data-i18n="modeNoWatch">📱 Phone Only</button>
+    <button class="segBtn" data-mode="watch" role="radio" aria-checked="false" data-i18n="modeWatch">⌚ With Watch</button>
   </div>
   <div id="watchPanel" class="watch" hidden>
     <div id="watchNotice" class="note watchNotice" role="note">
-      <p class="strong">⌚ 워치(애플워치·갤럭시 워치 등) 심박수는 자동으로 연결되지 않아요.</p>
-      <p>워치에 보이는 심박수를 <b>직접 입력</b>해 주세요.</p>
+      <p class="strong" data-i18n="watchNoticeTitle">⌚ Watch heart rate (Apple Watch, Galaxy Watch, etc.) does not auto-connect.</p>
+      <p><span data-i18n="watchNoticePre">Please enter the heart rate shown on your watch </span><b data-i18n="watchNoticeB1">manually</b><span data-i18n="watchNoticePost">.</span></p>
     </div>
     <p id="hrRange" class="small strong"></p>
   </div>
 
-  <h2 class="secTitle">내 정보 <span class="opt">선택</span></h2>
+  <h2 class="secTitle"><span data-i18n="infoSec">My Info</span> <span class="opt" data-i18n="optBadge">Optional</span></h2>
   <div class="card profile">
     <div class="pGrid">
-      <label class="field">나이
+      <label class="field"><span data-i18n="ageLbl">Age</span>
         <input id="age" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" placeholder="55" aria-describedby="ageErr"></label>
-      <label class="field">몸무게 kg
+      <label class="field"><span data-i18n="weightLbl">Weight (kg)</span>
         <input id="weight" type="text" inputmode="decimal" maxlength="5" autocomplete="off" enterkeyhint="done" placeholder="60" aria-describedby="weightErr"></label>
-      <label class="field bibField" for="bib">배번
+      <label class="field bibField" for="bib"><span data-i18n="bibLbl">Bib #</span>
         <input id="bib" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="1234" aria-describedby="bibErr"></label>
     </div>
-    <p id="ageErr" class="small err" role="alert" hidden>나이는 10~100 사이로 넣어 주세요.</p>
-    <p id="weightErr" class="small err" role="alert" hidden>몸무게는 25~200kg 사이로 넣어 주세요.</p>
-    <p id="bibErr" class="small err" role="alert" hidden>배번은 숫자·영문·- 12자까지예요.</p>
-    <div class="avRow"><span id="avLbl">🎨 아바타 색</span>
+    <p id="ageErr" class="small err" role="alert" hidden data-i18n="ageErr">Please enter an age between 10 and 100.</p>
+    <p id="weightErr" class="small err" role="alert" hidden data-i18n="weightErr">Please enter a weight between 25 and 200 kg.</p>
+    <p id="bibErr" class="small err" role="alert" hidden data-i18n="bibErr">Bib # can be up to 12 letters, numbers, or hyphens.</p>
+    <div class="avRow"><span id="avLbl" data-i18n="avatarLbl">🎨 Avatar Color</span>
       <span class="swatches" role="radiogroup" aria-labelledby="avLbl">
-        <button class="sw swA" type="button" data-avatar="A" role="radio" aria-checked="true" aria-label="노랑"></button>
-        <button class="sw swB" type="button" data-avatar="B" role="radio" aria-checked="false" aria-label="라임"></button>
-        <button class="sw swC" type="button" data-avatar="C" role="radio" aria-checked="false" aria-label="코랄"></button>
+        <button class="sw swA" type="button" data-avatar="A" role="radio" aria-checked="true" data-i18n-aria="avYellow" aria-label="Yellow"></button>
+        <button class="sw swB" type="button" data-avatar="B" role="radio" aria-checked="false" data-i18n-aria="avLime" aria-label="Lime"></button>
+        <button class="sw swC" type="button" data-avatar="C" role="radio" aria-checked="false" data-i18n-aria="avCoral" aria-label="Coral"></button>
       </span></div>
   </div>
 
   <div class="exerciseActions">
-    <button id="exerciseDone" class="btn primary huge" type="button">설정 완료</button>
-    <button id="exercisePrevious" class="btn secondary huge" type="button">이전 화면</button>
+    <button id="exerciseDone" class="btn primary huge" type="button" data-i18n="exerciseDone">Done</button>
+    <button id="exercisePrevious" class="btn secondary huge" type="button" data-i18n="exercisePrev">Previous Screen</button>
   </div>
 </section>
 
-<!-- ============ 기록 ============ -->
+<!-- ============ Records ============ -->
 <section id="records" class="screen" hidden aria-labelledby="histH">
-  <h2 class="pageTitle" id="histH">기록</h2>
+  <h2 class="pageTitle" id="histH" data-i18n="recTitle">Records</h2>
   <div class="card week">
-    <div class="weekTop"><span>이번 주 중강도</span><span><b id="weekMin">0</b> / 150분</span></div>
+    <div class="weekTop"><span data-i18n="weekModLabel">This Week (Moderate-Eq.)</span><span><b id="weekMin">0</b> <span data-i18n="weekGoalUnit">/ 150 min</span></span></div>
     <div class="wbar"><i id="weekBar"></i></div>
   </div>
   <ol id="histList" class="card hist"></ol>
-  <button id="clearHist" class="btn link" hidden>기록 모두 지우기</button>
+  <button id="clearHist" class="btn link" hidden data-i18n="clearHist">Clear All Records</button>
 </section>
 
-<!-- ============ 설정 ============ -->
+<!-- ============ App Settings ============ -->
 <section id="settings" class="screen" hidden aria-labelledby="setH">
-  <h2 class="pageTitle" id="setH">앱 설정</h2>
-  <p class="small">휴대폰의 화면·GPS와 앱 기록을 관리해요.</p>
+  <h2 class="pageTitle" id="setH" data-i18n="setTitle">App Settings</h2>
+  <p class="small" data-i18n="setSubtitle">Manage screen, GPS, and local workout records.</p>
   <section class="card" aria-labelledby="deviceSettingsH">
-    <h3 id="deviceSettingsH">측정 중 휴대폰 동작</h3>
-    <label class="check"><span>화면 켜짐 유지</span><input id="keepScreenOn" type="checkbox" class="switch" aria-describedby="screenOnStatus"></label>
+    <h3 id="deviceSettingsH" data-i18n="deviceSettingsH">Phone Behavior While Measuring</h3>
+    <label class="check"><span data-i18n="keepScreenOnLbl">Keep Screen On</span><input id="keepScreenOn" type="checkbox" class="switch" aria-describedby="screenOnStatus"></label>
     <p id="screenOnStatus" class="small" role="status"></p>
-    <label class="check"><span>GPS로 속도·거리 측정</span><input id="useGps" type="checkbox" class="switch" checked aria-describedby="gpsSettingNote"></label>
-    <p id="gpsSettingNote" class="small">GPS 설정은 다음 측정부터 적용돼요.</p>
+    <label class="check"><span data-i18n="useGpsLbl">Track Speed &amp; Distance with GPS</span><input id="useGps" type="checkbox" class="switch" checked aria-describedby="gpsSettingNote"></label>
+    <p id="gpsSettingNote" class="small" data-i18n="gpsSettingNote">GPS setting applies to your next session.</p>
   </section>
   <section class="card" aria-labelledby="lockedTrackingH">
-    <h3 id="lockedTrackingH">화면을 잠그면?</h3>
-    <p class="small"><b>시간은 이어서 계산해요.</b> 화면을 다시 켜면 시작부터의 시간이 표시돼요.</p>
-    <p class="small">잠금 중에는 GPS가 멈출 수 있어 속도·거리의 연속 측정은 보장되지 않아요. GPS를 계속 보려면 화면 켜짐 유지를 사용해 주세요.</p>
-    <p class="small">휴대폰 전원을 끈 동안에는 위치를 기록할 수 없어요.</p>
+    <h3 id="lockedTrackingH" data-i18n="lockedTrackingH">What if the screen locks?</h3>
+    <p class="small"><b data-i18n="lockedP1B">Timer keeps running. </b><span data-i18n="lockedP1Post">Elapsed time from start is restored when you unlock.</span></p>
+    <p class="small" data-i18n="lockedP2">GPS may pause while locked, so continuous speed/distance is not guaranteed. Enable 'Keep Screen On' to view live GPS.</p>
+    <p class="small" data-i18n="lockedP3">Location cannot be recorded while the phone is powered off.</p>
   </section>
   <div class="card list">
-    <button class="row" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrCard"><span>📷 앱 접속 QR 코드</span><span class="more">›</span></button>
-    <button class="row" type="button" id="settingsDonateBtn"><span>💛 암예방센터 발전기금 후원 QR</span><span class="more">›</span></button>
-    <button class="row" type="button" data-help="install"><span>📲 홈 화면에 추가</span><span class="more">›</span></button>
-    <button class="row" type="button" data-help="lock"><span>🔒 화면이 꺼지면</span><span class="more">›</span></button>
-    <button class="row" type="button" data-help="faq"><span>❓ 자주 묻는 질문</span><span class="more">›</span></button>
+    <button class="row" type="button" id="qrBtn" aria-expanded="false" aria-controls="qrCard"><span data-i18n="qrBtnLbl">📷 App QR Code</span><span class="more">›</span></button>
+    <button class="row" type="button" id="settingsDonateBtn"><span data-i18n="settingsDonateLbl">💛 Cancer Prevention Center Donation QR</span><span class="more">›</span></button>
+    <button class="row" type="button" data-help="install"><span data-i18n="setInstall">📲 Add to Home Screen</span><span class="more">›</span></button>
+    <button class="row" type="button" data-help="lock"><span data-i18n="setLock">🔒 When Screen Locks</span><span class="more">›</span></button>
+    <button class="row" type="button" data-help="faq"><span data-i18n="setFaq">❓ FAQ</span><span class="more">›</span></button>
   </div>
   <section class="card qrCard" id="qrCard" hidden aria-labelledby="qrH">
-    <h3 id="qrH">📷 QR 코드로 열기 · 홈 화면에 추가</h3>
-    <img class="qrImg" src="img/qr-oncorun.svg" alt="온코런 앱 주소 QR 코드" width="220" height="220">
-    <p class="small center">다른 휴대폰 카메라로 이 QR을 찍으면 온코런 앱이 바로 열려요.</p>
+    <h3 id="qrH" data-i18n="qrH">📷 Open via QR · Add to Home Screen</h3>
+    <img class="qrImg" src="img/qr-oncorun.svg" data-i18n-alt="qrImgAlt" alt="OncoRun app URL QR code" width="220" height="220">
+    <p class="small center" data-i18n="qrDesc">Scan this QR with another phone's camera to open OncoRun right away.</p>
     <ol class="qrSteps">
-      <li>카메라로 QR 찍기 → 온코런 열기</li>
-      <li><b>안드로이드</b>: 크롬 ⋮ 메뉴 → 홈 화면에 추가</li>
-      <li><b>아이폰</b>: Safari 공유(□↑) → 홈 화면에 추가</li>
+      <li data-i18n="qrStep1">Scan QR with camera → Open OncoRun</li>
+      <li><b data-i18n="qrStep2B">Android</b><span data-i18n="qrStep2Post">: Chrome ⋮ Menu → Add to Home screen</span></li>
+      <li><b data-i18n="qrStep3B">iPhone</b><span data-i18n="qrStep3Post">: Safari Share (□↑) → Add to Home Screen</span></li>
     </ol>
     <p class="small center qrUrl">https://oncorun.pages.dev/</p>
   </section>
-  <button id="installBtn" class="btn primary wide" hidden>앱 설치</button>
+  <button id="installBtn" class="btn primary wide" hidden data-i18n="installBtn">Install App</button>
   <details class="card" id="privacyCard">
-    <summary>🔒 개인정보</summary>
+    <summary data-i18n="privSummary">🔒 Privacy</summary>
     <ul class="bullets">
-      <li>위치·심박수는 <b>이 휴대폰 안에서만</b> 써요. 전송 없음.</li>
-      <li>위치 좌표는 저장하지 않아요.</li>
-      <li>기록·배번은 이 휴대폰에만 저장돼요.</li>
-      <li>서버·광고·분석 도구 없음. 블루투스 안 써요.</li>
+      <li><span data-i18n="privB1Pre">Location &amp; heart rate stay </span><b data-i18n="privB1B">on this phone only</b><span data-i18n="privB1Post">. Never uploaded.</span></li>
+      <li data-i18n="privB2">GPS coordinates are never saved.</li>
+      <li data-i18n="privB3">Records and bib # are stored on this device only.</li>
+      <li data-i18n="privB4">No servers, ads, analytics, or Bluetooth.</li>
     </ul>
-    <button id="clearAll" class="btn secondary wide">기록 모두 지우기</button>
+    <button id="clearAll" class="btn secondary wide" data-i18n="clearHist">Clear All Records</button>
   </details>
   <details class="card" id="aboutCard">
-    <summary>ℹ️ 앱 정보 · 출처</summary>
-    <p class="small">Ainsworth 2011 Compendium · WHO 2020 · 보건복지부 신체활동 지침 · ACSM·CDC 심박 구간 (중강도 64~76%, 고강도 77%+). 고강도 1분 = 중강도 2분. 칼로리·심박 기준은 추정치예요.</p>
-    <p class="small strong">의학적 조언을 대신하지 않아요.</p>
+    <summary data-i18n="aboutSummary">ℹ️ About · References</summary>
+    <p class="small" data-i18n="aboutText">Ainsworth 2011 Compendium · WHO 2020 · MOHW Physical Activity Guidelines · ACSM/CDC HR zones (Moderate 64–76%, Vigorous 77%+). 1 min vigorous = 2 min moderate. Calories &amp; HR zones are estimates.</p>
+    <p class="small strong" data-i18n="aboutDisclaimer">Not a substitute for medical advice.</p>
   </details>
   <footer>
-    <a href="privacy.html">개인정보 처리방침</a>
-    <a href="mailto:oncorun1885@gmail.com">문의 메일</a>
+    <a href="privacy.html" data-i18n="privacyLink">Privacy Policy</a>
+    <a href="mailto:oncorun1885@gmail.com" data-i18n="contactLink">Contact</a>
   </footer>
 </section>
 
-<!-- ============ 측정 화면 ============ -->
+<!-- ============ Live Measuring Screen ============ -->
 <section id="live" class="screen" hidden>
-  <div class="liveTop"><button id="backBtn" class="btn backBtn" type="button" aria-label="홈으로 가기 · 측정은 계속돼요">← 홈</button><span id="liveCourse"></span><span id="wakeBadge" class="badge" hidden>화면 켜짐</span></div>
+  <div class="liveTop"><button id="backBtn" class="btn backBtn" type="button" data-i18n="backHomeBtn" data-i18n-aria="backHomeAria" aria-label="Go to Home · Measuring continues">← Home</button><span id="liveCourse"></span><span id="wakeBadge" class="badge" hidden data-i18n="wakeBadge">Screen On</span></div>
   <div class="timer" id="timer" aria-live="off">00:00</div>
-  <div id="gapNote" class="gapNote" role="status" hidden><span id="gapText"></span><span class="gapFinish">결승선이면 <b>🏁 완주</b>를 눌러요.</span><button id="gapClose" class="btn link" aria-label="알림 닫기">확인</button></div>
+  <div id="gapNote" class="gapNote" role="status" hidden><span id="gapText"></span><span class="gapFinish"><span data-i18n="gapFinishPre">At the finish line, tap </span><b data-i18n="gapFinishB">🏁 Finish</b><span data-i18n="gapFinishPost">.</span></span><button id="gapClose" class="btn link" data-i18n="okBtn" data-i18n-aria="gapCloseAria" aria-label="Dismiss notice">OK</button></div>
 
   <div id="speedCard" class="speed zone-none">
-    <div class="speedTop"><span class="speedLabel">지금 속도</span><span class="zoneBig" id="zoneBig">GPS 찾는 중…</span></div>
+    <div class="speedTop"><span class="speedLabel" data-i18n="speedLabel">Current Speed</span><span class="zoneBig" id="zoneBig" data-i18n="gpsSearching">Finding GPS…</span></div>
     <div class="speedVal"><span id="speedNum">–</span><small>km/h</small></div>
     <div class="kpis">
-      <div><span>거리</span><b id="liveDist">–</b></div>
-      <div><span>페이스</span><b id="paceNow">–</b></div>
-      <div><span>MET</span><b id="metNow">–</b></div>
+      <div><span data-i18n="distLabel">Distance</span><b id="liveDist">–</b></div>
+      <div><span data-i18n="paceLabel">Pace</span><b id="paceNow">–</b></div>
+      <div><span data-i18n="metLabel">MET</span><b id="metNow">–</b></div>
     </div>
   </div>
   <p id="gpsStatus" class="gps small"></p>
 
-  <div id="lockNote" class="lockNote" hidden><b id="lockTitle"></b><span id="lockText"></span><button class="btn link lockMore" type="button" data-help="lock">자세히</button></div>
+  <div id="lockNote" class="lockNote" hidden><b id="lockTitle"></b><span id="lockText"></span><button class="btn link lockMore" type="button" data-help="lock" data-i18n="moreBtn">More</button></div>
   <div id="mapWrap" class="mapWrap card">
-    <div class="mapReadout" aria-label="지도 거리와 시작부터의 시간">
-      <div><span>거리</span><b id="liveMapDistance">–</b></div>
-      <div><span id="liveMapTimeLabel">시작부터</span><b id="liveMapTime">00:00</b></div>
+    <div class="mapReadout" data-i18n-aria="mapReadoutAria" aria-label="Course distance and elapsed time">
+      <div><span data-i18n="distLabel">Distance</span><b id="liveMapDistance">–</b></div>
+      <div><span id="liveMapTimeLabel" data-i18n="timeFromStart">Elapsed</span><b id="liveMapTime">00:00</b></div>
     </div>
-    <div id="mapLive" class="map live" role="button" tabindex="0" aria-label="공식 코스 지도 (누르면 크게 보기)"></div>
-    <div class="mapInfo"><b id="mapProg">–</b><span id="mapOff" class="offHint" hidden>코스를 벗어났어요</span></div>
-    <div class="trailLegend colorKey" aria-label="구간 강도 색상"><span class="colorSwatch light" role="img" aria-label="경강도" title="경강도"></span><span class="colorSwatch moderate" role="img" aria-label="중강도" title="중강도"></span><span class="colorSwatch vigorous" role="img" aria-label="고강도" title="고강도"></span><span class="colorSwatch unknown" role="img" aria-label="미판정" title="미판정"></span></div>
-    <button id="mapClose" class="btn primary mapClose" hidden>닫기</button>
+    <div id="mapLive" class="map live" role="button" tabindex="0" data-i18n-aria="mapPreviewAria" aria-label="Official course map (tap to enlarge)"></div>
+    <div class="mapInfo"><b id="mapProg">–</b><span id="mapOff" class="offHint" hidden data-i18n="mapOff">Off course</span></div>
+    <div class="trailLegend colorKey" data-i18n-aria="trailLegendAria" aria-label="Segment intensity colors"><span class="colorSwatch light" role="img" data-i18n-aria="zoneLight" data-i18n-title="zoneLight" aria-label="Light" title="Light"></span><span class="colorSwatch moderate" role="img" data-i18n-aria="zoneModerate" data-i18n-title="zoneModerate" aria-label="Moderate" title="Moderate"></span><span class="colorSwatch vigorous" role="img" data-i18n-aria="zoneVigorous" data-i18n-title="zoneVigorous" aria-label="Vigorous" title="Vigorous"></span><span class="colorSwatch unknown" role="img" data-i18n-aria="zoneUnknown" data-i18n-title="zoneUnknown" aria-label="Undetermined" title="Undetermined"></span></div>
+    <button id="mapClose" class="btn primary mapClose" hidden data-i18n="close">Close</button>
   </div>
   <section class="card postCard" aria-labelledby="postH">
-    <h3 id="postH">Post 구간 기록</h3>
+    <h3 id="postH" data-i18n="postH">Post Checkpoints</h3>
     <p id="liveTarget" class="strong"></p>
-    <p class="small">안내 지점에 도착하면 버튼을 누르세요. 시작부터의 시간과 직전 post부터의 구간 시간을 기록해요. 일시정지 시간은 제외해요.</p>
+    <p class="small" data-i18n="postDesc">Tap when you reach each landmark. Records elapsed time from start and split time from the previous post (excluding pauses).</p>
     <button id="postArrive" class="btn primary wide" type="button"></button>
     <p id="postStatus" class="small" role="status"></p>
-    <button id="postUndo" class="btn link" type="button" hidden>마지막 post 기록 취소</button>
+    <button id="postUndo" class="btn link" type="button" hidden data-i18n="postUndo">Undo Last Post</button>
     <ol id="postList" class="postList"></ol>
-    <p class="small">구간 강도는 지도상 진행 거리와 구간 시간으로 추정해요. GPS 단절·위치 불명 구간은 판정하지 않아요. 미기록 지점은 자동 통과 처리하지 않아요.</p>
+    <p class="small" data-i18n="postFootnote">Segment intensity is estimated from map progress and split time. Segments with GPS gaps or unknown location are not rated. Unlogged posts are not auto-completed.</p>
   </section>
   <div id="hrCard" class="card hr" hidden>
     <div class="hrRow">
-      <div><div class="speedLabel">심박수</div><div class="hrVal"><span id="hrNum">–</span><small>bpm</small></div></div>
+      <div><div class="speedLabel" data-i18n="hrLabel">Heart Rate</div><div class="hrVal"><span id="hrNum">–</span><small>bpm</small></div></div>
       <div class="hrZone" id="hrZone">–</div>
     </div>
     <div class="hrInput">
-      <input id="hrManual" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" placeholder="워치 심박수" aria-label="심박수 직접 입력 (bpm)">
-      <button id="hrSave" class="btn secondary">입력</button>
+      <input id="hrManual" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" data-i18n-ph="hrManualPh" data-i18n-aria="hrManualAria" placeholder="Watch HR" aria-label="Enter heart rate manually (bpm)">
+      <button id="hrSave" class="btn secondary" data-i18n="hrSave">Save</button>
     </div>
-    <p class="small" id="hrSrc">워치 심박수를 넣어 주세요.</p>
+    <p class="small" id="hrSrc" data-i18n="hrSrcDefault">Enter heart rate shown on your watch. (No auto-connect)</p>
   </div>
 
   <div class="card band" id="bandCard" hidden>
-    <div class="small strong" id="bandTitle">지금 도착하면?</div>
+    <div class="small strong" id="bandTitle" data-i18n="bandTitle">If you finish now?</div>
     <div class="bar" id="bar"></div>
     <div class="small" id="bandNote"></div>
   </div>
 
   <div class="ctrl">
-    <button id="pauseBtn" class="btn secondary huge">⏸ 일시정지</button>
-    <button id="cancelBtn" class="btn secondary huge" type="button">■ 중지</button>
-    <button id="finishBtn" class="btn finish huge">🏁 완주</button>
+    <button id="pauseBtn" class="btn secondary huge" data-i18n="pauseBtn">⏸ Pause</button>
+    <button id="cancelBtn" class="btn secondary huge" type="button" data-i18n="stopBtn">■ Stop</button>
+    <button id="finishBtn" class="btn finish huge" data-i18n="finishBtn">🏁 Finish</button>
   </div>
-  <div id="saveError" class="card" role="alert" hidden><p>기록을 저장하지 못했어요. 측정을 일시정지했어요. 저장 공간을 확인한 뒤 다시 저장해 주세요. 저장될 때까지 이 화면을 닫지 마세요.</p><button id="retrySave" class="btn primary wide" type="button">기록 다시 저장</button></div>
-  <button id="saverBtn" class="btn secondary wide">🌙 절전 화면</button>
+  <div id="saveError" class="card" role="alert" hidden><p data-i18n="saveErrMsg">Could not save record. Session paused. Check storage space and retry. Do not close this screen until saved.</p><button id="retrySave" class="btn primary wide" type="button" data-i18n="retrySaveBtn">Retry Save</button></div>
+  <button id="saverBtn" class="btn secondary wide" data-i18n="saverBtn">🌙 Power Saver</button>
 </section>
 
+<!-- ============ Photos ============ -->
 <section id="photos" class="screen" hidden>
-  <h2>인증샷</h2>
-  <p class="small">오늘의 참여를 사진으로 남겨 보세요. 완주한 기록이 있으면 완주 기념 이미지도 만들 수 있어요.</p>
-  <div class="row2" role="group" aria-label="기념 이미지 종류">
-    <button id="photoParticipation" class="btn primary" type="button" aria-pressed="true">참가 기념용</button>
-    <button id="photoFinisher" class="btn secondary" type="button" aria-pressed="false">완주 기념용</button>
+  <h2 data-i18n="photosTitle">Photo Card</h2>
+  <p class="small" data-i18n="photosSub">Capture today's participation. If you have a finished record, you can also create a Finisher Certificate.</p>
+  <div class="row2" role="group" data-i18n-aria="photoKindAria" aria-label="Certificate type">
+    <button id="photoParticipation" class="btn primary" type="button" aria-pressed="true" data-i18n="photoParticipation">Participation Card</button>
+    <button id="photoFinisher" class="btn secondary" type="button" aria-pressed="false" data-i18n="photoFinisher">Finisher Certificate</button>
   </div>
   <div id="photoFinishOptions" class="card" hidden>
-    <label class="field">완주 기록 선택<select id="photoFinishRecord"></select></label>
-    <p id="photoFinishEmpty" class="small" hidden>완주 기념장 디자인을 미리 확인하세요. 완주하면 실제 거리·시간을 넣어 저장할 수 있어요.</p>
+    <label class="field"><span data-i18n="photoSelectRec">Select Finisher Record</span><select id="photoFinishRecord"></select></label>
+    <p id="photoFinishEmpty" class="small" hidden data-i18n="photoFinishEmpty">Preview the Finisher Certificate design. Complete a course to fill in your real distance and time.</p>
   </div>
   <div id="photoCertificateSlot"></div>
 </section>
 
-<!-- ============ 지난 대회 ============ -->
+<!-- ============ Past Events ============ -->
 <section id="past" class="screen" hidden aria-labelledby="pastH">
-  <h2 class="pageTitle" id="pastH">지난 대회</h2>
+  <h2 class="pageTitle" id="pastH" data-i18n="pastTitle">Past Events</h2>
   <section class="card pastIntro" aria-labelledby="pastIntroH">
-    <span class="pastEyebrow">ONCORUN ARCHIVE · 연세암병원 사회공헌 캠페인</span>
-    <h3 id="pastIntroH">다시 뛰는 삶, 함께 걷는 희망</h3>
-    <p class="small"><b>온코런(ONCORUN)</b>은 종양학(Oncology)과 달리기(Run)의 합성어로, 규칙적인 운동이 암 예방·재발 방지·생존율 향상에 미치는 가치를 알리고 암 생존자의 건강한 일상 복귀를 응원하기 위해 <b>연세암병원 암예방센터 · 연세대학교 스포츠응용산업학과 · 서대문구</b>가 함께 개최하는 기부 마라톤·걷기 행사입니다.</p>
-    <div class="pastKpis" aria-label="온코런 역대 누적 현황">
-      <div><span>개최 연혁</span><b>제1~2회</b><small>2025 · 2026</small></div>
-      <div><span>누적 참가</span><b>2,000+명</b><small>환우·가족·시민</small></div>
-      <div><span>공식 코스</span><b>3.2 · 5km</b><small>신촌캠퍼스·안산</small></div>
+    <span class="pastEyebrow" data-i18n="pastEyebrow">ONCORUN ARCHIVE · YONSEI CANCER CENTER CAMPAIGN</span>
+    <h3 id="pastIntroH" data-i18n="pastIntroH">Running Again for Life, Walking Together in Hope</h3>
+    <p class="small"><b data-i18n="pastIntroP1">OncoRun</b><span data-i18n="pastIntroP2"> combines Oncology and Running—a charity walk &amp; run co-hosted by </span><b data-i18n="pastIntroP3">Yonsei Cancer Prevention Center · Yonsei Univ. Sport Industry Studies · Seodaemun-gu</b><span data-i18n="pastIntroP4"> to promote the proven benefits of regular exercise for cancer prevention, recurrence reduction, and survivor recovery.</span></p>
+    <div class="pastKpis" data-i18n-aria="pastKpisAria" aria-label="OncoRun cumulative stats">
+      <div><span data-i18n="pastKpi1L">Editions</span><b data-i18n="pastKpi1V">1st–2nd</b><small data-i18n="pastKpi1S">2025 · 2026</small></div>
+      <div><span data-i18n="pastKpi2L">Total Participants</span><b data-i18n="pastKpi2V">2,000+</b><small data-i18n="pastKpi2S">Survivors · Citizens</small></div>
+      <div><span data-i18n="pastKpi3L">Official Courses</span><b data-i18n="pastKpi3V">3.2 · 5km</b><small data-i18n="pastKpi3S">Yonsei · Ansan</small></div>
     </div>
   </section>
   <section class="card donationCard" id="donationCard" aria-labelledby="donationH">
-    <span class="donationBadge">공식 지정기부처 · 법정기부금 세액공제</span>
-    <h3 id="donationH">💛 연세암병원 암예방센터 발전기부금 (온코런)</h3>
-    <p class="small">온코런은 암 예방 연구와 환자 지원을 위해 <b>연세대학교 의료원 발전기금사무국</b> 공식 온라인 후원 페이지로 연결됩니다. 아래 QR을 스캔하거나 버튼을 누르면 <b>‘연세암병원 암예방센터 발전기부금-온코런’</b> 지정 후원 창이 열립니다.</p>
-    <a class="donationQrWrap" id="donationQrLink" href="https://secure.donus.org/severance/pay/step1_direct?dontype=DHBD37&amp;theme=DHBD37" target="_blank" rel="noopener noreferrer" aria-label="연세암병원 암예방센터 발전기부금 공식 온라인 후원 페이지 열기">
-      <img class="qrImg donationQrImg" src="img/qr-donation.svg" alt="연세암병원 암예방센터 발전기부금 공식 후원 QR 코드" width="200" height="200">
-      <span class="donationQrHint">📱 카메라로 스캔하거나 터치하면 공식 후원 페이지로 이동해요</span>
+    <span class="donationBadge" data-i18n="donBadge">Official Designated Fund · Tax-Deductible</span>
+    <h3 id="donationH" data-i18n="donTitle">💛 Yonsei Cancer Prevention Center Fund (OncoRun)</h3>
+    <p class="small"><span data-i18n="donP1">OncoRun connects directly to the official </span><b data-i18n="donP2">Yonsei Univ. Health System Development Fund</b><span data-i18n="donP3"> online donation page for cancer prevention research and patient support. Scan the QR or tap below to open the </span><b data-i18n="donP4">'Yonsei Cancer Prevention Center Fund - OncoRun'</b><span data-i18n="donP5"> page.</span></p>
+    <a class="donationQrWrap" id="donationQrLink" href="https://secure.donus.org/severance/pay/step1_direct?dontype=DHBD37&amp;theme=DHBD37" target="_blank" rel="noopener noreferrer" data-i18n-aria="donQrAria" aria-label="Open Yonsei Cancer Prevention Center official donation page">
+      <img class="qrImg donationQrImg" src="img/qr-donation.svg" data-i18n-alt="donQrAlt" alt="Yonsei Cancer Prevention Center official donation QR code" width="200" height="200">
+      <span class="donationQrHint" data-i18n="donQrHint">📱 Scan with camera or tap to open the official donation page</span>
     </a>
     <div class="igFootBtns">
-      <a id="donationLinkBtn" class="igTagBtn donationMainBtn" href="https://secure.donus.org/severance/pay/step1_direct?dontype=DHBD37&amp;theme=DHBD37" target="_blank" rel="noopener noreferrer">💛 공식 후원 페이지 바로가기 ↗</a>
+      <a id="donationLinkBtn" class="igTagBtn donationMainBtn" href="https://secure.donus.org/severance/pay/step1_direct?dontype=DHBD37&amp;theme=DHBD37" target="_blank" rel="noopener noreferrer" data-i18n="donBtn">💛 Open Official Donation Page ↗</a>
     </div>
-    <dl class="donationSafeNotice" aria-label="공식 기부처 안전 안내">
-      <div><dt>접수 기관</dt><dd>연세대학교 의료원 발전기금사무국 (고유번호 110-82-00472)</dd></div>
-      <div><dt>기부 항목</dt><dd>연세암병원 암예방센터 발전기부금-온코런 (코드 DHBD37)</dd></div>
-      <div><dt>세제 혜택</dt><dd>법정기부금 영수증 발급 (국세청 연말정산 간소화 자동 반영)</dd></div>
-      <div><dt>공식 도메인</dt><dd>secure.donus.org/severance · 문의 02-2228-1085</dd></div>
+    <dl class="donationSafeNotice" data-i18n-aria="donSafeAria" aria-label="Official donation verification info">
+      <div><dt data-i18n="donDt1">Recipient</dt><dd data-i18n="donDd1">Yonsei Univ. Health System Development Fund Office (Reg. 110-82-00472)</dd></div>
+      <div><dt data-i18n="donDt2">Fund</dt><dd data-i18n="donDd2">Yonsei Cancer Prevention Center Fund - OncoRun (Code DHBD37)</dd></div>
+      <div><dt data-i18n="donDt3">Tax Benefit</dt><dd data-i18n="donDd3">Official statutory donation receipt issued (Korea NTS auto-sync)</dd></div>
+      <div><dt data-i18n="donDt4">Official Domain</dt><dd data-i18n="donDd4">secure.donus.org/severance · Tel 02-2228-1085</dd></div>
     </dl>
   </section>
-  <div id="pastEventsList" class="pastEventsList" aria-label="역대 온코런 대회 목록"></div>
-  <section class="card pastLinks" aria-label="공식 채널 안내">
-    <p class="small strong">현장 사진·릴스 영상과 대회 소식은 공식 채널에서 확인하실 수 있어요.</p>
+  <div id="pastEventsList" class="pastEventsList" data-i18n-aria="pastEventsAria" aria-label="Past OncoRun events list"></div>
+  <section class="card pastLinks" aria-label="Official channels">
+    <p class="small strong" data-i18n="pastLinksText">Check out event photos, reels, and news on our official channels.</p>
     <div class="igFootBtns">
-      <a class="igTagBtn" href="https://www.instagram.com/oncorun1885/" target="_blank" rel="noopener noreferrer">공식 인스타그램 @oncorun1885 ↗</a>
-      <a class="igWebBtn" href="https://oncorun1885.com/" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a>
+      <a class="igTagBtn" href="https://www.instagram.com/oncorun1885/" target="_blank" rel="noopener noreferrer" data-i18n="pastIgLink">Official Instagram @oncorun1885 ↗</a>
+      <a class="igWebBtn" href="https://oncorun1885.com/" target="_blank" rel="noopener noreferrer" data-i18n="webHomeLink">Official Website ↗</a>
     </div>
   </section>
 </section>
 
-<!-- ============ 결과 화면 ============ -->
+<!-- ============ Summary Screen ============ -->
 <section id="summary" class="screen" hidden>
-  <div class="sumTop"><button id="sumBack" class="btn backBtn" type="button" aria-label="홈 화면으로 가기">← 홈</button></div>
-  <h2 class="center" id="sumTitle">수고하셨어요! 🎉</h2>
-  <div id="sumBib" class="sumBib" hidden><span>배번</span><b id="sumBibNum"></b></div>
+  <div class="sumTop"><button id="sumBack" class="btn backBtn" type="button" data-i18n="backHomeBtn" data-i18n-aria="sumBackAria" aria-label="Go to Home screen">← Home</button></div>
+  <h2 class="center" id="sumTitle" data-i18n="sumTitle">Great job! 🎉</h2>
+  <div id="sumBib" class="sumBib" hidden><span data-i18n="sumBibLbl">Bib #</span><b id="sumBibNum"></b></div>
   <p class="center small" id="sumDate"></p>
   <div id="sumZone" class="sumZone"></div>
   <div id="summaryCertificateSlot">
-  <section id="certificatePanel" class="certificatePanel" hidden aria-label="완주 기념 증명서">
+  <section id="certificatePanel" class="certificatePanel" hidden data-i18n-aria="certPanelAria" aria-label="Finisher Certificate">
     <article class="finishCertificate">
-      <p id="certificatePreview" class="certificatePreview" hidden>디자인 미리보기 · 아직 완주 기록이 없어요</p>
-      <header class="certificateHead"><span id="certificateYearBanner">ONCORUN 2026</span><h2 id="certificateTitle">완주 기념 증명서</h2><p id="certificateSubtitle">FINISHER · 제2회 온코런</p></header>
-      <div id="certificatePortrait" class="certificatePortrait" hidden><span id="certificatePlaceholder" aria-hidden="true">🏅</span><video id="certificateVideo" autoplay playsinline muted hidden aria-label="증명서에 넣을 실시간 전면 카메라"></video><img id="certificatePhoto" alt="다운로드 순간에 촬영한 셀카" hidden></div>
-      <p class="certificateMotto">다시 뛰는 삶, 함께 걷는 희망</p>
-      <h3 id="certificatePerson">참가자</h3><p id="certificateBib"></p><p id="certificateCourse" class="strong"></p><p id="certificateWish" class="certificateWish">함께 달린 오늘, 당신의 완주를 축하합니다.</p>
-      <dl id="certificateStats" class="certificateStats"><div><dt>완주 시간</dt><dd id="certificateTime"></dd></div><div><dt>완주 거리</dt><dd id="certificateKm"></dd></div><div><dt>평균 페이스</dt><dd id="certificatePace"></dd></div></dl>
-      <p id="certificateDate" class="strong"></p><div id="certificateOrganizer" class="certificateOrganizer"><p>주최</p><div id="certificateOrganizerLogos" class="organizerLogos"></div></div><p id="certificatePhotoTime" class="small"></p>
-      <footer><p id="certificateConfirmation">완주 확인: 참가자 직접 확인 · 온코런 앱 기록</p><p id="certificateNotice"></p></footer>
+      <p id="certificatePreview" class="certificatePreview" hidden data-i18n="certPreviewBanner">Design Preview · No finished record yet</p>
+      <header class="certificateHead"><span id="certificateYearBanner">ONCORUN 2026</span><h2 id="certificateTitle" data-i18n="certTitleFin">Finisher Certificate</h2><p id="certificateSubtitle">FINISHER · 2nd OncoRun</p></header>
+      <div id="certificatePortrait" class="certificatePortrait" hidden><span id="certificatePlaceholder" aria-hidden="true">🏅</span><video id="certificateVideo" autoplay playsinline muted hidden aria-label="Live front camera for certificate"></video><img id="certificatePhoto" alt="Selfie captured on download" hidden></div>
+      <p class="certificateMotto" data-i18n="certMotto">Running Again for Life, Walking Together in Hope</p>
+      <h3 id="certificatePerson" data-i18n="certParticipantDefault">Participant</h3><p id="certificateBib"></p><p id="certificateCourse" class="strong"></p><p id="certificateWish" class="certificateWish" data-i18n="certWishFin">Congratulations on crossing the finish line together today!</p>
+      <dl id="certificateStats" class="certificateStats"><div><dt data-i18n="certStatTime">Finish Time</dt><dd id="certificateTime"></dd></div><div><dt data-i18n="certStatKm">Distance</dt><dd id="certificateKm"></dd></div><div><dt data-i18n="certStatPace">Avg Pace</dt><dd id="certificatePace"></dd></div></dl>
+      <p id="certificateDate" class="strong"></p><div id="certificateOrganizer" class="certificateOrganizer"><p data-i18n="certOrganizerLbl">Hosted by</p><div id="certificateOrganizerLogos" class="organizerLogos"></div></div><p id="certificatePhotoTime" class="small"></p>
+      <footer><p id="certificateConfirmation" data-i18n="certConfFin">Verified by participant · OncoRun App Record</p><p id="certificateNotice"></p></footer>
     </article>
     <div class="card certificateTools">
-      <label class="field">증명서 이름 (선택)<input id="certificateName" type="text" maxlength="30" autocomplete="off" placeholder="이름을 입력하세요"></label>
+      <label class="field"><span data-i18n="certNameLbl">Name on Certificate (Optional)</span><input id="certificateName" type="text" maxlength="30" autocomplete="off" data-i18n-ph="certNamePh" placeholder="Enter your name"></label>
       <p id="certificateCameraHelp" class="small"></p>
-      <p class="small">이름·사진은 이 화면에서만 사용하며 서버 전송·앱 기록 저장은 하지 않아요. 화면을 떠나면 지워지고, 직접 내려받거나 공유한 이미지에만 남아요. 셀카 없이도 다운로드할 수 있어요.</p>
-      <button id="certificateCamera" class="btn secondary wide" type="button">실시간 셀카 켜기</button>
-      <button id="certificateStopCamera" class="btn link" type="button" hidden>카메라 끄기</button><button id="certificateRemovePhoto" class="btn secondary wide" type="button" aria-pressed="true">사진 없이 · 이름만 크게</button>
-      <div class="row2"><button id="certificateDownload" class="btn primary" type="button">증명서 다운로드</button><button id="certificateShare" class="btn secondary" type="button">사진 저장 · 공유</button></div>
+      <p class="small" data-i18n="certPrivacyNote">Your name and selfie are used only on this screen—never uploaded or saved in app storage. They clear when you leave and remain only in the image you download or share. You can also download without a selfie.</p>
+      <button id="certificateCamera" class="btn secondary wide" type="button" data-i18n="certCamOn">Turn On Live Selfie</button>
+      <button id="certificateStopCamera" class="btn link" type="button" hidden data-i18n="certCamOff">Turn Off Camera</button><button id="certificateRemovePhoto" class="btn secondary wide" type="button" aria-pressed="true" data-i18n="certNoPhoto">No Photo · Large Name Only</button>
+      <div class="row2"><button id="certificateDownload" class="btn primary" type="button" data-i18n="certDownloadFin">Download Certificate</button><button id="certificateShare" class="btn secondary" type="button" data-i18n="certShare">Save · Share Photo</button></div>
       <p id="certificateStatus" class="small" role="status"></p>
     </div>
   </section>
@@ -409,29 +410,29 @@
     <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
       <circle cx="60" cy="60" r="52" class="ringBg"/><circle cx="60" cy="60" r="52" class="ringFg" id="ringFg"/>
     </svg>
-    <div class="ringText"><b id="ringPct">0%</b><span>주 150분 중</span></div>
+    <div class="ringText"><b id="ringPct">0%</b><span data-i18n="ringSub">of 150 min/wk</span></div>
   </div>
   <p class="center strong ringCap" id="ringCap"></p>
   <p class="center strong" id="sumModEq"></p>
   <dl class="stats" id="stats"></dl>
-  <section id="summaryPosts" class="card" hidden><h3>Post별 운동 기록</h3><div id="summaryMap" class="map postMap"></div><ol id="summaryPostList" class="postList"></ol></section>
+  <section id="summaryPosts" class="card" hidden><h3 data-i18n="sumPostsH">Post Checkpoint Log</h3><div id="summaryMap" class="map postMap"></div><ol id="summaryPostList" class="postList"></ol></section>
   <p class="center remain" id="sumRemain"></p>
   <p class="small center" id="sumNote"></p>
-  <p class="small center sumLock" id="sumLock" hidden>🔒 화면이 꺼진 동안은 공식 거리와 시간으로 계산했어요.</p>
-  <button id="againBtn" class="btn primary huge">다시 측정하기</button>
+  <p class="small center sumLock" id="sumLock" hidden data-i18n="sumLock">🔒 Intensity calculated from official course distance &amp; total time while screen was locked.</p>
+  <button id="againBtn" class="btn primary huge" data-i18n="againBtn">Measure Again</button>
 </section>
 </main>
 
-<nav id="tabBar" class="tabBar" aria-label="메뉴">
-  <button class="tab" type="button" data-tab="setup" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>홈</span></button>
-  <button class="tab" type="button" data-tab="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg><span>기록</span></button>
-  <button class="tab" type="button" data-tab="photos"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/></svg><span>인증샷</span></button>
-  <button class="tab" type="button" data-tab="past"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M6 4h12v4a6 6 0 0 1-12 0V4zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg><span>지난 대회</span></button>
-  <button class="tab" type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>앱 설정</span></button>
+<nav id="tabBar" class="tabBar" data-i18n-aria="tabBarAria" aria-label="Menu">
+  <button class="tab" type="button" data-tab="setup" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span data-i18n="tabHome">Home</span></button>
+  <button class="tab" type="button" data-tab="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg><span data-i18n="tabRecords">Records</span></button>
+  <button class="tab" type="button" data-tab="photos"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="4"/></svg><span data-i18n="tabPhotos">Photos</span></button>
+  <button class="tab" type="button" data-tab="past"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M6 4h12v4a6 6 0 0 1-12 0V4zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg><span data-i18n="tabPast">Archive</span></button>
+  <button class="tab" type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span data-i18n="tabSettings">Settings</span></button>
 </nav>
 
-<!-- 절전 화면 (optional): black, large text, repaints every ~3 s -->
-<div id="saver" class="saver" role="button" tabindex="0" aria-label="절전 화면 · 누르면 돌아가요" hidden>
+<!-- Power saver screen -->
+<div id="saver" class="saver" role="button" tabindex="0" data-i18n-aria="saverAria" aria-label="Power saver screen · Tap to return" hidden>
   <div class="svTime" id="svTime">00:00</div>
   <div class="svSpeed"><b id="svSpeed">–</b> <small>km/h</small></div>
   <div class="svZone" id="svZone">–</div>
@@ -439,60 +440,60 @@
   <div class="svWake" id="svWake"></div>
 </div>
 
-<!-- 측정 끝내기: 계속하기 / 기록 저장하고 끝내기 / 기록 없이 끝내기 (← 이전 goes home and keeps measuring) -->
+<!-- End session sheet -->
 <div id="backSheet" class="sheetWrap" hidden>
   <div class="sheetDim" id="backDim"></div>
   <div class="sheet" id="backPanel" role="dialog" aria-modal="true" aria-labelledby="backH" aria-describedby="backText">
     <span class="grab" aria-hidden="true"></span>
-    <h2 id="backH">측정을 끝낼까요?</h2>
+    <h2 id="backH" data-i18n="backSheetH">End session?</h2>
     <p id="backText" class="small strong"></p>
-    <button id="backContinue" class="btn primary huge" type="button">계속 측정하기</button>
-    <button id="backSave" class="btn secondary huge" type="button">중도 종료 기록 저장</button>
-    <button id="backDiscard" class="btn danger huge" type="button">기록 없이 끝내기</button>
+    <button id="backContinue" class="btn primary huge" type="button" data-i18n="backContinue">Keep Measuring</button>
+    <button id="backSave" class="btn secondary huge" type="button" data-i18n="backSave">Save Partial Record</button>
+    <button id="backDiscard" class="btn danger huge" type="button" data-i18n="backDiscard">Discard &amp; End</button>
   </div>
 </div>
 
-<!-- 도움말 시트: all longer explanations live here -->
+<!-- Help bottom sheet -->
 <div id="helpSheet" class="sheetWrap" hidden>
   <div class="sheetDim" id="helpDim"></div>
   <div class="sheet helpSheet" id="helpPanel" role="dialog" aria-modal="true" aria-labelledby="helpH" tabindex="-1">
     <span class="grab" aria-hidden="true"></span>
-    <div class="sheetHead"><h2 id="helpH">도움말</h2><button id="helpClose" class="iconBtn ghost" type="button" aria-label="도움말 닫기">✕</button></div>
+    <div class="sheetHead"><h2 id="helpH" data-i18n="helpTitle">Help</h2><button id="helpClose" class="iconBtn ghost" type="button" data-i18n-aria="helpCloseAria" aria-label="Close help">✕</button></div>
     <div class="helpBody" id="helpBody">
       <section id="help-exercise" aria-labelledby="exerciseHelpH">
-        <h3 id="exerciseHelpH">운동 시 참고사항</h3>
+        <h3 id="exerciseHelpH" data-i18n="exHelpH">Exercise Notes</h3>
         <ul class="bullets">
-          <li>속도 강도(MET)는 성인 평균을 이용한 추정치예요.</li>
-          <li>약·항암치료로 심박수가 달라질 수 있어요.</li>
-          <li>오르막에선 속도를 줄이세요.</li>
-          <li class="stop">어지럽거나 가슴이 아프면 <b>즉시 멈추고</b> 운영진에게 알려 주세요.</li>
-          <li>치료 중이면 강도를 의료진과 상의하세요.</li>
+          <li data-i18n="exHelpB1">Speed MET values are estimates based on adult averages.</li>
+          <li data-i18n="exHelpB2">Medications or chemotherapy can alter heart rate.</li>
+          <li data-i18n="exHelpB3">Slow down on uphill sections.</li>
+          <li class="stop"><span data-i18n="exHelpB4Pre">If you feel dizzy or have chest pain, </span><b data-i18n="exHelpB4B">stop immediately</b><span data-i18n="exHelpB4Post"> and notify event staff.</span></li>
+          <li data-i18n="exHelpB5">If currently in treatment, confirm safe intensity with your care team.</li>
         </ul>
       </section>
       <section id="help-lock" aria-labelledby="lockH">
-        <h3 id="lockH">🔒 화면이 꺼지면</h3>
+        <h3 id="lockH" data-i18n="lockH">🔒 When Screen Locks</h3>
         <ul class="bullets">
-          <li>시간은 계속 재요.</li>
-          <li>화면이 꺼지면 휴대폰이 GPS를 멈춰요. 지도엔 짐작한 위치가 흐리게 보여요.</li>
-          <li>결승선에서 화면을 켜고 <b>🏁 완주</b>. 강도는 공식 거리 ÷ 시간으로 계산해요.</li>
-          <li>계속 보려면 <b>🌙 절전 화면</b>을 켜 두세요.</li>
+          <li data-i18n="lockB1">The timer keeps running.</li>
+          <li data-i18n="lockB2">Phones pause GPS while locked. Your estimated position is shown faintly on the map.</li>
+          <li><span data-i18n="lockB3Pre">At the finish line, unlock and tap </span><b data-i18n="lockB3B">🏁 Finish</b><span data-i18n="lockB3Post">. Intensity is calculated from official distance ÷ time.</span></li>
+          <li><span data-i18n="lockB4Pre">To keep the screen on, use </span><b data-i18n="lockB4B">🌙 Power Saver</b><span data-i18n="lockB4Post">.</span></li>
         </ul>
       </section>
       <section id="help-install" aria-labelledby="instH">
-        <h3 id="instH">📲 홈 화면에 추가</h3>
+        <h3 id="instH" data-i18n="instH">📲 Add to Home Screen</h3>
         <ul class="bullets">
-          <li><b>안드로이드</b>: 크롬 ⋮ 메뉴 → 홈 화면에 추가(앱 설치)</li>
-          <li><b>아이폰</b>: Safari 공유(□↑) → 홈 화면에 추가</li>
-          <li>한 번 열면 인터넷이 약해도 돼요.</li>
+          <li><b data-i18n="instB1B">Android</b><span data-i18n="instB1Post">: Chrome ⋮ Menu → Add to Home screen (Install app)</span></li>
+          <li><b data-i18n="instB2B">iPhone</b><span data-i18n="instB2Post">: Safari Share (□↑) → Add to Home Screen</span></li>
+          <li data-i18n="instB3">Once opened, it works even with weak signal.</li>
         </ul>
       </section>
       <section id="faqCard" aria-labelledby="faqH">
-        <h3 id="faqH">❓ 자주 묻는 질문</h3>
+        <h3 id="faqH" data-i18n="faqH">❓ FAQ</h3>
         <dl class="faq">
-          <dt>워치(애플워치·갤럭시 워치 등)를 연결할 수 있나요?</dt>
-          <dd>워치(애플워치·갤럭시 워치 등) 심박수는 자동으로 연결되지 않아요. 워치에 보이는 심박수를 직접 입력해 주세요.</dd>
-          <dt>플레이스토어나 앱스토어에서 받아야 하나요?</dt>
-          <dd>아니요. 웹앱이라 홈 화면에 추가하면 돼요.</dd>
+          <dt data-i18n="faqQ1">Can I connect my watch (Apple Watch, Galaxy Watch, etc.)?</dt>
+          <dd data-i18n="faqA1">Watch heart rate does not auto-connect. Please enter the heart rate shown on your watch manually.</dd>
+          <dt data-i18n="faqQ2">Do I need to download it from Google Play or the App Store?</dt>
+          <dd data-i18n="faqA2">No. It's a web app (PWA)—just add it to your home screen.</dd>
         </dl>
       </section>
     </div>
@@ -501,6 +502,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="intensity.js"></script>
 <script src="courses.js"></script>
 <script src="map.js"></script>
